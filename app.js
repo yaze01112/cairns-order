@@ -2,7 +2,10 @@
 "use strict";
 const { CATS, NOTES, ITEMS, SETS, UPGRADE_PRICE, SERVICE_RATE } = window.CAIRNS_MENU;
 const BOOT = window.CAIRNS_BOOT || null; // 網站由 Apps Script 直接提供時才有
-const GAS_URL = (window.CAIRNS_CONFIG || {}).GAS_URL || "";
+const GAS_RE = /^https:\/\/script\.google\.com\/(a\/)?macros\/[\w.\/-]+\/exec$/;
+const FIXED_URL = (window.CAIRNS_CONFIG || {}).GAS_URL || ""; // 寫在 config.js 的網址優先
+const savedUrl = (() => { try { const u = localStorage.getItem("cairns-gas-url") || ""; return GAS_RE.test(u) ? u : ""; } catch { return ""; } })();
+const GAS_URL = FIXED_URL || savedUrl;
 const DEMO = !BOOT && (!GAS_URL || new URLSearchParams(location.search).has("demo"));
 const linkFor = to => BOOT ? BOOT.url + "?go=" + to : location.origin + location.pathname + (DEMO ? "?demo=1" : "") + "#" + to;
 let place = BOOT ? BOOT.start : ""; // Apps Script 的網頁在內嵌框裡，不能用網址的 # 切換頁面
@@ -148,7 +151,7 @@ function onRoute() {
   else if (!DEMO && !S.home) loadHome();
 }
 async function loadHome() {
-  try { S.home = await api("home"); if (S.route !== "table" && !(S.route === "staff" && (S.session || $("#f-pw")?.value))) render(); }
+  try { S.home = await api("home"); if (S.route !== "table" && document.activeElement?.id !== "f-api" && !(S.route === "staff" && (S.session || $("#f-pw")?.value))) render(); }
   catch { S.offline = true; updateBanner(); }
 }
 const saveCart = () => store.set(cartKey(), S.cart.length ? { cart: S.cart, pending: S.pending } : null);
@@ -201,6 +204,9 @@ function viewHome() {
       <section class="stack"><h2>${tables ? "選一桌開始點餐" : waiting ? "桌位讀取中…" : "請掃描桌上的 QR Code"}</h2>
         ${waiting ? "" : tables ? `<p class="mute small">正式使用時，客人掃桌上的 QR Code 會直接進到自己那桌。</p><div class="tgrid">${tables}</div>` : `<p class="mute">用手機相機掃描後，會直接開啟這一桌的菜單。</p>`}</section>
       <section class="stack"><h2>店員與廚房</h2><div><button class="btn" data-act="go" data-to="staff">進入後台</button></div></section>
+      ${BOOT || FIXED_URL ? "" : `<section class="stack"><div class="between"><h2>API 串接設定</h2><span class="pill ${DEMO ? "" : "served"}">${DEMO ? "示範模式" : "已連接試算表"}</span></div>
+        <form class="stack" id="api"><label class="field">Google Apps Script 網址<input class="input" id="f-api" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(savedUrl)}"></label>
+        <p class="small" id="api-msg" role="status">${DEMO ? "貼上部署後的 /exec 網址，訂單就會寫入 Google 試算表。" : "訂單會寫入 Google 試算表。清空網址再儲存，會回到示範模式。"}</p><div><button class="btn">測試並儲存</button></div></form></section>`}
       <p class="mute small">學生期末報告示範版，非凱恩斯官方系統，不提供線上付款。${tables ? "訂單與報表內含範例資料。" : ""}${BOOT ? "" : `<a href="design.html">查看 design system</a>`}</p>
     </div></main>`;
 }
@@ -209,6 +215,20 @@ const viewLogin = () => `<div id="banner">${bannerHtml()}</div><main class="logi
   <label class="field">後台密碼<input class="input" id="f-pw" type="password" autocomplete="current-password" required></label>
   ${DEMO ? `<p class="mute small">示範模式的密碼是 1234</p>` : S.home?.password ? `<p class="mute small">作業展示用密碼：<b>${esc(S.home.password)}</b></p>` : ""}
   <button class="btn pri">登入</button><button type="button" class="btn quiet" data-act="go" data-to="">回首頁</button></form></main>`;
+
+/** 先實際連一次，成功才儲存 */
+async function saveApi(form) {
+  const url = $("#f-api").value.trim(), msg = $("#api-msg"), btn = form.querySelector("button");
+  const done = v => { try { v ? localStorage.setItem("cairns-gas-url", v) : localStorage.removeItem("cairns-gas-url"); } catch { msg.textContent = "瀏覽器不允許儲存，請關閉私密瀏覽再試。"; return; } store.set("cairns-session", null); location.href = location.href.split(/[?#]/)[0]; };
+  if (!url) return done("");
+  if (!GAS_RE.test(url)) { msg.textContent = "網址格式不對，要以 https://script.google.com/ 開頭、/exec 結尾。"; return; }
+  btn.disabled = true; msg.textContent = "測試連線中…";
+  try {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "home" }) });
+    if (!(await r.json()).ok) throw 0;
+    done(url);
+  } catch { msg.textContent = "連不上。請確認部署時存取權選「所有人」，而且貼的是這個點餐系統的網址。"; btn.disabled = false; }
+}
 
 /* ---------- 客人點餐 ---------- */
 function viewTable() {
@@ -458,6 +478,7 @@ document.addEventListener("click", e => {
 document.addEventListener("submit", async e => {
   e.preventDefault();
   if (e.target.id === "itemform") return addFromSheet();
+  if (e.target.id === "api") return saveApi(e.target);
   if (e.target.id === "login") {
     unlockAudio(); const password = $("#f-pw").value;
     if (await act(async () => { S.session = (await api("login", { password })).session; store.set("cairns-session", S.session); })) { S.tab = "orders"; render(); }

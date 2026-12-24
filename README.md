@@ -2,7 +2,7 @@
 
 客人掃桌上的 QR Code 點餐，廚房即時看到訂單，店員結帳後自動產生營業報表。這是學生期末報告的示範版，不是凱恩斯官方系統，也不提供線上付款。
 
-- 網站：https://yaze01112.github.io/cairns-order/
+- GitHub Pages 網站（要先在 Settings 開啟 Pages）：https://yaze01112.github.io/cairns-order/
 - 後台：https://yaze01112.github.io/cairns-order/#staff
 - Design system：https://yaze01112.github.io/cairns-order/design.html
 - 強制示範模式：https://yaze01112.github.io/cairns-order/?demo=1 （後台密碼 1234）
@@ -25,6 +25,8 @@ flowchart LR
 | `config.js` | 填入 GAS 網址 |
 | `gas/Code.js` | GAS 後端，整份貼到 Apps Script |
 | `demo.js` | 示範模式，在瀏覽器模擬試算表並執行同一份 `gas/Code.js` |
+| `dist/apps-script.txt` | 網站和後端合併成一個檔案，貼到 Apps Script 就能用 |
+| `tools/build.js` | 產生上面那個檔案 |
 | `tests/api.test.js` | 後端規則測試，執行 `node --test tests/api.test.js` |
 | `vendor/` | QR Code 與 Excel 匯出套件 |
 
@@ -36,15 +38,21 @@ flowchart LR
 - **密碼不在 GitHub。** 後台密碼存在 GAS 的指令碼屬性，登入 6 小時後失效，連錯 10 次鎖定 10 分鐘。
 - **網路中斷有備案。** 畫面會顯示警告並自動重試，也能切換到示範模式。
 
-## 部署 GAS
+## 部署
 
-1. 建一份 Google 試算表，選「擴充功能 > Apps Script」。
-2. 刪掉預設內容，貼上整份 `gas/Code.js`，按儲存。
-3. 上方函式選 `setup`，按「執行」並授權。下方執行記錄會顯示後台密碼，試算表會多出五個工作表。
-4. 按「部署 > 新增部署作業」，類型選「網頁應用程式」，執行身分選「我」，存取權選「所有人」，按部署。
-5. 複製 `/exec` 結尾的網址，貼到 `config.js` 的 `GAS_URL`。
+### 做法一：只用 Apps Script（交作業用這個）
 
-之後修改 `Code.js`，要到「部署 > 管理部署作業 > 編輯」選「新版本」再部署，網址不變。改密碼請到「專案設定 > 指令碼屬性」改 `ADMIN_PASSWORD`。
+1. 開啟 https://script.google.com/home/projects/create ，刪掉預設內容，貼上整份 `dist/apps-script.txt` 並儲存。
+2. 按「部署 > 新增部署作業」，類型選「網頁應用程式」，執行身分選「我」，存取權選「所有人」，按部署並授權。
+3. 複製 `/exec` 結尾的網址，這就是網站網址。第一次開啟會自動在雲端硬碟建立「凱恩斯點餐資料庫」試算表。
+
+首頁預設開放直接選桌，登入頁也會顯示密碼，方便老師操作。要關閉就把「設定」工作表的 `demoOpen` 改成「否」。
+
+### 做法二：網站放 GitHub Pages
+
+用同樣方式部署 `gas/Code.js`，再把 `/exec` 網址貼到 `config.js` 的 `GAS_URL`。
+
+修改程式後，要到「部署 > 管理部署作業 > 編輯」選「新版本」再部署，網址不變。`dist/apps-script.txt` 由 `node tools/build.js` 產生。
 
 ## 日常調整
 

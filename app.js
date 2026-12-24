@@ -1,9 +1,11 @@
 (() => {
 "use strict";
 const { CATS, NOTES, ITEMS, SETS, UPGRADE_PRICE, SERVICE_RATE } = window.CAIRNS_MENU;
+const BOOT = window.CAIRNS_BOOT || null; // 網站由 Apps Script 直接提供時才有
 const GAS_URL = (window.CAIRNS_CONFIG || {}).GAS_URL || "";
-const DEMO = !GAS_URL || new URLSearchParams(location.search).has("demo");
-const BASE_URL = location.origin + location.pathname + (DEMO ? "?demo=1" : "");
+const DEMO = !BOOT && (!GAS_URL || new URLSearchParams(location.search).has("demo"));
+const linkFor = to => BOOT ? BOOT.url + "?go=" + to : location.origin + location.pathname + (DEMO ? "?demo=1" : "") + "#" + to;
+let place = BOOT ? BOOT.start : ""; // Apps Script 的網頁在內嵌框裡，不能用網址的 # 切換頁面
 const POLL = { table: 8000, staff: 5000, retry: 10000 };
 
 /* ---------- 小工具 ---------- */
@@ -44,7 +46,12 @@ async function api(action, data = {}) {
   const req = { action, ...data };
   let res;
   if (DEMO) res = window.CAIRNS_DEMO.call(req);
-  else {
+  else if (BOOT) {
+    res = await new Promise((ok, no) => {
+      const fail = () => no(Object.assign(new Error("連線失敗，請檢查網路"), { code: "network" })), t = setTimeout(fail, 30000);
+      window.google.script.run.withSuccessHandler(x => { clearTimeout(t); ok(JSON.parse(x)); }).withFailureHandler(() => { clearTimeout(t); fail(); }).api(JSON.stringify(req));
+    });
+  } else {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000);
     try {
       // text/plain 不會觸發 CORS 預檢，Apps Script 才收得到
@@ -124,9 +131,9 @@ function notifyNew() {
 }
 
 /* ---------- 路由 ---------- */
-const go = to => { if ("#" + to === location.hash || (!to && !location.hash)) onRoute(); else location.hash = to; };
+const go = to => { if (BOOT) { place = to; onRoute(); } else if ("#" + to === location.hash || (!to && !location.hash)) onRoute(); else location.hash = to; };
 function parseRoute() {
-  const h = location.hash.slice(1), m = /^t(\d{1,3})-([a-z]{4,20})$/.exec(h);
+  const h = BOOT ? place : location.hash.slice(1), m = /^t(\d{1,3})-([a-z]{4,20})$/.exec(h);
   if (m) Object.assign(S, { route: "table", table: Number(m[1]), token: m[2] });
   else Object.assign(S, { route: h === "staff" ? "staff" : "home", table: null, token: null });
 }
@@ -138,6 +145,11 @@ function onRoute() {
   S.cart = saved?.cart || []; S.pending = saved?.pending || null;
   closeSheet(); render(); scrollTo(0, 0); poll();
   if (S.route === "table") loadMenu();
+  else if (!DEMO && !S.home) loadHome();
+}
+async function loadHome() {
+  try { S.home = await api("home"); if (S.route !== "table" && !(S.route === "staff" && (S.session || $("#f-pw")?.value))) render(); }
+  catch { S.offline = true; updateBanner(); }
 }
 const saveCart = () => store.set(cartKey(), S.cart.length ? { cart: S.cart, pending: S.pending } : null);
 async function loadMenu() {
@@ -155,7 +167,7 @@ function lunchOpen() {
 }
 function bannerHtml() {
   let h = DEMO ? `<div class="banner">示範模式：資料只存在這台裝置</div>` : "";
-  if (S.offline) h += `<div class="banner err" role="alert">連線中斷，畫面可能不是最新的，系統會自動重試。<a href="${esc(location.pathname)}?demo=1">改用示範模式</a></div>`;
+  if (S.offline) h += `<div class="banner err" role="alert">連線中斷，畫面可能不是最新的，系統會自動重試。${BOOT ? "" : `<a href="${esc(location.pathname)}?demo=1">改用示範模式</a>`}</div>`;
   return h;
 }
 const updateBanner = () => { const b = $("#banner"); if (b) b.innerHTML = bannerHtml(); };
@@ -181,20 +193,21 @@ const SLAB = `<svg class="slab" viewBox="0 0 760 190" aria-hidden="true">
   <path d="M150 116h460l26 24H124z" fill="#4a4542"/><path d="M124 140h512v26H124z" fill="#33302e"/>
   <path d="M124 164h512" stroke="url(#g)" stroke-width="6"/><path d="M0 188h760" stroke="#3d3936" stroke-width="2"/></svg>`;
 function viewHome() {
-  const tables = Array.from({ length: S.cfg.tableCount }, (_, i) => `<button data-act="go" data-to="t${i + 1}-demotable" aria-label="第 ${i + 1} 桌">${i + 1}</button>`).join("");
+  const list = DEMO ? Array.from({ length: S.cfg.tableCount }, (_, i) => ({ table: i + 1, token: "demotable" })) : S.home?.tables, waiting = !DEMO && !S.home;
+  const tables = list && list.map(t => `<button data-act="go" data-to="t${t.table}-${esc(t.token)}" aria-label="第 ${t.table} 桌">${t.table}</button>`).join("");
   return `<div id="banner">${bannerHtml()}</div><main class="home">
     <div class="hero"><h1>凱恩斯岩燒牛排<br>掃碼點餐</h1><span class="deg">400°C</span>${SLAB}</div>
     <div class="inner">
-      <section class="stack"><h2>${DEMO ? "選一桌開始點餐" : "請掃描桌上的 QR Code"}</h2>
-        ${DEMO ? `<p class="mute small">正式使用時，客人掃桌上的 QR Code 會直接進到自己那桌。</p><div class="tgrid">${tables}</div>` : `<p class="mute">用手機相機掃描後，會直接開啟這一桌的菜單。</p>`}</section>
+      <section class="stack"><h2>${tables ? "選一桌開始點餐" : waiting ? "桌位讀取中…" : "請掃描桌上的 QR Code"}</h2>
+        ${waiting ? "" : tables ? `<p class="mute small">正式使用時，客人掃桌上的 QR Code 會直接進到自己那桌。</p><div class="tgrid">${tables}</div>` : `<p class="mute">用手機相機掃描後，會直接開啟這一桌的菜單。</p>`}</section>
       <section class="stack"><h2>店員與廚房</h2><div><button class="btn" data-act="go" data-to="staff">進入後台</button></div></section>
-      <p class="mute small">學生期末報告示範版，非凱恩斯官方系統，不提供線上付款。<a href="design.html">查看 design system</a></p>
+      <p class="mute small">學生期末報告示範版，非凱恩斯官方系統，不提供線上付款。${tables ? "訂單與報表內含範例資料。" : ""}${BOOT ? "" : `<a href="design.html">查看 design system</a>`}</p>
     </div></main>`;
 }
 const viewBadTable = () => `<main class="login stack"><h1>這個桌號連結無效</h1><p class="mute">請重新掃描桌上的 QR Code，或請店員協助。</p><div><button class="btn" data-act="go" data-to="">回首頁</button></div></main>`;
 const viewLogin = () => `<div id="banner">${bannerHtml()}</div><main class="login"><form class="stack" id="login"><h1>點餐後台</h1>
   <label class="field">後台密碼<input class="input" id="f-pw" type="password" autocomplete="current-password" required></label>
-  ${DEMO ? `<p class="mute small">示範模式的密碼是 1234</p>` : ""}
+  ${DEMO ? `<p class="mute small">示範模式的密碼是 1234</p>` : S.home?.password ? `<p class="mute small">作業展示用密碼：<b>${esc(S.home.password)}</b></p>` : ""}
   <button class="btn pri">登入</button><button type="button" class="btn quiet" data-act="go" data-to="">回首頁</button></form></main>`;
 
 /* ---------- 客人點餐 ---------- */
@@ -388,7 +401,7 @@ function staffReport() {
 }
 async function exportXlsx() {
   try {
-    if (!window.XLSX) await script("vendor/xlsx.mini.min.js");
+    if (!window.XLSX) await script(BOOT ? "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.mini.min.js" : "vendor/xlsx.mini.min.js");
     const wb = XLSX.utils.book_new(), add = (name, rows, w) => { const ws = XLSX.utils.aoa_to_sheet(rows); ws["!cols"] = w.map(wch => ({ wch })); XLSX.utils.book_append_sheet(wb, ws, name); };
     add("結帳明細", [["日期", "時間", "桌號", "付款方式", "小計", "服務費", "合計"], ...S.bills.map(b => [S.day, tp(b.paidAt).hm, b.table, b.method, b.subtotal, b.service, b.total])], [12, 8, 8, 12, 10, 10, 10]);
     add("品項統計", [["品項", "份數", "金額（未含服務費）"], ...itemStats(S.bills).map(x => [x.name, x.qty, x.amount])], [40, 8, 20]);
@@ -405,7 +418,7 @@ const staffSettings = () => `<form class="card noprint" id="settings"><h2>營業
   <section class="card"><div class="between noprint"><h2>各桌 QR Code</h2><button class="btn" data-act="print">列印</button></div>
     <p class="mute small noprint">${DEMO ? "示範模式的 QR Code 可以打開點餐頁，但手機點的單不會同步到這台裝置。" : "列印後放到對應的桌上，客人掃描就會進到那一桌的點餐頁。"}</p><div class="qrs" id="qrs"></div></section>`;
 function drawQRs() {
-  $("#qrs").innerHTML = S.tables.map(t => { const q = qrcode(0, "M"); q.addData(`${BASE_URL}#t${t.table}-${t.token}`); q.make(); return `<div class="qr">${q.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}<b>${t.table} 桌</b></div>`; }).join("");
+  $("#qrs").innerHTML = S.tables.map(t => { const q = qrcode(0, "M"); q.addData(linkFor(`t${t.table}-${t.token}`)); q.make(); return `<div class="qr">${q.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}<b>${t.table} 桌</b></div>`; }).join("");
 }
 
 /* ---------- 事件 ---------- */
@@ -469,7 +482,7 @@ document.addEventListener("keydown", e => {
   }
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
-addEventListener("hashchange", onRoute);
+if (!BOOT) addEventListener("hashchange", onRoute);
 
 (async () => {
   if (DEMO) { try { await script("demo.js"); await script("gas/Code.js"); } catch { $("#app").textContent = "網站檔案載入失敗，請重新整理。"; return; } }

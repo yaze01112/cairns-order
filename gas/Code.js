@@ -1,13 +1,9 @@
 /**
  * 凱恩斯掃碼點餐：Google Apps Script 後端
- * 資料庫是綁定的 Google 試算表，網站用 POST 呼叫 doPost。
+ * 資料庫是 Google 試算表。第一次開啟時會自動建立試算表、菜單、桌位與範例資料。
  *
- * 第一次使用：
- * 1. 在試算表選「擴充功能 > Apps Script」，把這整份貼進去並儲存。
- * 2. 上方函式選 setup，按執行並授權。執行記錄會顯示後台密碼。
- * 3. 部署 > 新增部署作業 > 網頁應用程式；執行身分選「我」，存取權選「所有人」。
- * 4. 把 /exec 結尾的網址貼到網站的 config.js。
- * 之後每次修改程式，都要到「管理部署作業」編輯並選「新版本」，才會生效。
+ * 部署：部署 > 新增部署作業 > 網頁應用程式；執行身分選「我」，存取權選「所有人」。
+ * 之後修改程式，要到「管理部署作業」編輯並選「新版本」，才會生效。
  */
 
 var SHEETS = {
@@ -88,7 +84,7 @@ var MENU_SEED = [
 
 /** 建立工作表、菜單、桌位代碼與後台密碼。重複執行不會清掉既有資料。 */
 function setup() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = book_();
   Object.keys(SHEETS).forEach(function (k) {
     var def = SHEETS[k];
     if (ss.getSheetByName(def.name)) return;
@@ -108,13 +104,15 @@ function setup() {
     appendRows_('config', [
       { key: 'tableCount', value: '20', note: '桌數' },
       { key: 'lunch', value: 'auto', note: '午間輕食：auto 依時間、on 強制開放、off 不供應' },
-      { key: 'lunchEnd', value: '15:00', note: '平日午間輕食結束時間（11:30 開始）' }
+      { key: 'lunchEnd', value: '15:00', note: '平日午間輕食結束時間（11:30 開始）' },
+      { key: 'demoOpen', value: '是', note: '是：首頁可直接選桌、登入頁顯示密碼，方便老師操作；否：只能掃 QR Code，密碼不顯示' }
     ]);
   }
   ensureTables_(getConfig_().tableCount);
 
   var props = PropertiesService.getScriptProperties();
   if (!props.getProperty('ADMIN_PASSWORD')) props.setProperty('ADMIN_PASSWORD', randomText_(8));
+  if (props.getProperty('READY') !== '1') { seedSamples_(); props.setProperty('READY', '1'); }
   SpreadsheetApp.flush();
   console.log('安裝完成。後台密碼：' + props.getProperty('ADMIN_PASSWORD') +
     '（可到「專案設定 > 指令碼屬性」修改 ADMIN_PASSWORD）');
@@ -122,27 +120,40 @@ function setup() {
 
 /* ===== 網頁應用程式入口 ===== */
 
-function doGet() {
-  return json_({ ok: true, data: { service: 'cairns-order', time: Date.now() } });
+/** 開啟網址時顯示網站。PAGE 由 tools/build.js 產生；沒有 PAGE 時只當作 API 使用。 */
+function doGet(e) {
+  ensureReady_();
+  if (typeof PAGE === 'undefined') return json_({ ok: true, data: { service: 'cairns-order', time: Date.now() } });
+  var start = String(e && e.parameter && e.parameter.go || '');
+  var boot = { url: ScriptApp.getService().getUrl(), start: /^(t\d{1,3}-[a-z]{4,20}|staff)$/.test(start) ? start : '' };
+  var html = PAGE.replace('/*BOOT*/', function () { return 'window.CAIRNS_BOOT=' + JSON.stringify(boot).replace(/</g, '\\u003c') + ';'; });
+  return HtmlService.createHtmlOutput(html).setTitle('凱恩斯掃碼點餐').addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
-function doPost(e) {
+/** 網站用 google.script.run 呼叫這裡 */
+function api(text) { return JSON.stringify(handle_(text)); }
+
+/** 網站放在 GitHub Pages 時用 POST 呼叫這裡 */
+function doPost(e) { return json_(handle_(e.postData.contents)); }
+
+function handle_(text) {
   try {
-    var req = JSON.parse(e.postData.contents);
+    var req = JSON.parse(text);
     var name = String(req.action || '');
     if (!Object.prototype.hasOwnProperty.call(ACTIONS, name)) throw userError_('不支援的操作');
     var act = ACTIONS[name];
     if (act.staff) requireSession_(req.session);
-    return json_({ ok: true, data: act.write ? withLock_(function () { return act.run(req); }) : act.run(req) });
+    return { ok: true, data: act.write ? withLock_(function () { return act.run(req); }) : act.run(req) };
   } catch (err) {
-    if (err && err.isUser) return json_({ ok: false, error: err.message, code: err.code || 'bad_request' });
+    if (err && err.isUser) return { ok: false, error: err.message, code: err.code || 'bad_request' };
     console.error(err && err.stack || err);
-    return json_({ ok: false, error: '系統忙碌，請再試一次', code: 'server_error' });
+    return { ok: false, error: '系統忙碌，請再試一次', code: 'server_error' };
   }
 }
 
 var ACTIONS = {
   // 客人
+  home: { run: actHome_ },
   menu: { run: actMenu_ },
   table: { run: actTable_ },
   order: { run: actOrder_, write: true },
@@ -161,6 +172,16 @@ var ACTIONS = {
 };
 
 /* ===== 客人端 ===== */
+
+/** 首頁：開放示範時才給桌位連結與密碼 */
+function actHome_() {
+  if (!getConfig_().demoOpen) return { open: false };
+  var n = getConfig_().tableCount;
+  return {
+    open: true, password: PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD'),
+    tables: readRows_('tables').filter(function (t) { return Number(t.table) <= n; }).map(function (t) { return { table: Number(t.table), token: t.token }; })
+  };
+}
 
 function actMenu_() {
   var items = {};
@@ -382,9 +403,10 @@ function publicOrder_(o) {
 }
 
 function getConfig_() {
-  var c = { tableCount: 20, lunch: 'auto', lunchEnd: '15:00' };
+  var c = { tableCount: 20, lunch: 'auto', lunchEnd: '15:00', demoOpen: false };
   readRows_('config').forEach(function (r) {
     if (r.key === 'tableCount') c.tableCount = Number(r.value) || 20;
+    if (r.key === 'demoOpen') c.demoOpen = String(r.value) === '是';
     if (r.key === 'lunch') c.lunch = String(r.value);
     if (r.key === 'lunchEnd' && /^\d{1,2}:\d{2}$/.test(String(r.value))) c.lunchEnd = String(r.value);
   });
@@ -442,11 +464,71 @@ function withLock_(fn) {
   try { var r = fn(); SpreadsheetApp.flush(); return r; } finally { lock.releaseLock(); }
 }
 
+/** 第一次開啟時自動安裝 */
+function ensureReady_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('READY') === '1') return;
+  withLock_(function () { if (props.getProperty('READY') !== '1') setup(); });
+}
+
+/** 範例訂單與過去 7 天的帳單，讓後台和報表一打開就有內容 */
+function seedSamples_() {
+  var x = 20261224, rnd = function (n) { x = (x * 48271) % 2147483647; return x % n; };
+  var find = function (key) { return MENU_SEED.filter(function (r) { return r[0] === key; })[0]; };
+  var mains = ['fillet#0', 'flatiron#0', 'chuckeye#0', 'chicken#0', 'feitong#0', 'surfB#0', 'porkcheek#0', 'flatiron#1', 'shortrib#0'];
+  var sides = ['s-prawn#0', 's-scallop#0', 'b-gold#0', 'd-coke#0', 's-tongue#0'];
+  var now = Date.now(), bills = [];
+  for (var d = 6; d >= 0; d--) {
+    var day = taipei_(now - d * 864e5).day, midnight = Date.parse(day + 'T00:00:00+08:00');
+    [11, 12, 12, 13, 17, 18, 18, 19, 19, 20].slice(rnd(3)).forEach(function (h) {
+      var paidAt = midnight + (h * 60 + rnd(60)) * 6e4, agg = {};
+      [mains, mains, sides].forEach(function (list) {
+        var m = find(list[rnd(list.length)]), qty = list === sides ? 1 + rnd(2) : 1;
+        agg[m[0]] = agg[m[0]] || { name: m[2], variant: m[3], qty: 0, amount: 0 };
+        agg[m[0]].qty += qty; agg[m[0]].amount += m[4] * qty;
+      });
+      var table = 1 + rnd(20), method = ['現金', '信用卡', '行動支付'][rnd(3)];
+      if (paidAt > now) return;
+      var items = Object.keys(agg).map(function (k) { return agg[k]; });
+      var subtotal = items.reduce(function (a, i) { return a + i.amount; }, 0), service = Math.round(subtotal * RATE_SERVICE);
+      bills.push({ id: 'sample-' + Utilities.getUuid(), paidAt: paidAt, day: day, hour: h, table: table, method: method,
+        subtotal: subtotal, service: service, total: subtotal + service, orderIds: '', items: JSON.stringify(items) });
+    });
+  }
+  appendRows_('bills', bills);
+
+  var item = function (key, opts, note, qty) { var m = find(key); return { key: key, name: m[2], variant: m[3], code: '', unit: m[4], qty: qty || 1, opts: opts, note: note || '' }; };
+  var order = function (table, status, minutes, items) {
+    var at = now - minutes * 6e4, t = taipei_(at);
+    return { id: 'sample-' + Utilities.getUuid(), clientId: Utilities.getUuid(), createdAt: at, day: t.day, hour: t.hour, table: table, status: status, open: true,
+      subtotal: items.reduce(function (a, i) { return a + i.unit * i.qty; }, 0),
+      summary: items.map(function (i) { return i.name + ' x' + i.qty; }).join('、'), items: JSON.stringify(items), updatedAt: at };
+  };
+  appendRows_('orders', [
+    order(12, 'served', 48, [item('feitong#0', ['沙拉：花香野菇沙拉', '湯品：無花果雞湯', '飲料：黃金蕎麥茶（熱）', '甜點：法式焦糖布丁'])]),
+    order(7, 'cooking', 14, [item('fillet#0', ['沙拉：舒肥雞肉凱撒沙拉', '湯品：牛肝蕈奶油濃湯', '飲料：美式黑咖啡（冰）', '甜點：烤糖奶蓋巴斯克乳酪蛋糕']), item('s-prawn#0', [], '', 2)]),
+    order(3, 'new', 2, [item('flatiron#1', ['沙拉：金沙海味沙拉', '湯品：番茄海鮮湯', '飲料：柚香四季春（冰）', '甜點：法式焦糖布丁'], '飲料餐後上')])
+  ]);
+}
+
 /* ===== 試算表讀寫 ===== */
 
+var BOOK = null;
+/** 從試算表開的專案用那份試算表；單獨建立的專案會自動新增一份 */
+function book_() {
+  if (BOOK) return BOOK;
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('SPREADSHEET_ID');
+  BOOK = SpreadsheetApp.getActiveSpreadsheet() || (id ? SpreadsheetApp.openById(id) : null);
+  if (!BOOK) {
+    BOOK = SpreadsheetApp.create('凱恩斯點餐資料庫');
+    props.setProperty('SPREADSHEET_ID', BOOK.getId());
+  }
+  return BOOK;
+}
+
 function sheet_(k) {
-  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEETS[k].name);
-  if (!sh) throw userError_('資料庫還沒安裝，請先在 Apps Script 執行 setup');
+  var sh = book_().getSheetByName(SHEETS[k].name);
+  if (!sh) throw userError_('找不到「' + SHEETS[k].name + '」工作表，請在 Apps Script 執行 setup');
   return sh;
 }
 

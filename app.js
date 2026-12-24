@@ -485,7 +485,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) poll
 if (!BOOT) addEventListener("hashchange", onRoute);
 
 (async () => {
-  if (DEMO) { try { await script("demo.js"); await script("gas/Code.js"); } catch { $("#app").textContent = "網站檔案載入失敗，請重新整理。"; return; } }
+  if (DEMO && !window.CAIRNS_DEMO) { try { await script("demo.js"); await script("gas/Code.js"); } catch { $("#app").textContent = "網站檔案載入失敗，請重新整理。"; return; } }
   onRoute();
 })();
 })();

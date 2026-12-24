@@ -1,0 +1,3742 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>凱恩斯掃碼點餐</title>
+<meta name="description" content="凱恩斯岩燒牛排掃碼點餐系統，學生期末報告示範版">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* 凱恩斯掃碼點餐 design system
+   所有頁面只使用這裡的變數與元件。元件總覽在 design.html。 */
+
+/* ===== 1. 變數 ===== */
+:root {
+  /* 品牌色 */
+  --ember: #ea580c;
+  --ember-hover: #f97316;
+  --on-ember: #1c0d04;
+
+  /* 狀態色 */
+  --new: #c2410c;     --new-soft: #ffedd5;
+  --cooking: #854d0e; --cooking-soft: #fef3c7;
+  --served: #166534;  --served-soft: #dcfce7;
+  --danger: #b91c1c;  --danger-soft: #fee2e2;
+
+  /* 字級 */
+  --t-xs: 13px; --t-sm: 14px; --t-md: 16px; --t-lg: 20px; --t-xl: 28px; --t-hero: clamp(64px, 20vw, 132px);
+
+  /* 間距 */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 40px;
+
+  /* 圓角與陰影 */
+  --r-sm: 8px; --r-md: 12px; --r-lg: 20px; --r-full: 999px;
+  --shadow: 0 12px 40px rgb(0 0 0 / .28);
+
+  --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+
+/* 後台：淺底，長時間看比較清楚 */
+:root, .theme-light {
+  --bg: #f4f4f3; --surface: #ffffff; --surface-2: #e9e8e6;
+  --ink: #1b1a19; --mute: #5f5b57; --line: #d8d6d2; --accent: #c2410c;
+  color-scheme: light;
+}
+/* 前台：深炭底，像燒熱的岩板 */
+.theme-dark {
+  --bg: #161514; --surface: #211f1e; --surface-2: #2e2b29;
+  --ink: #f7f4f1; --mute: #b5aea8; --line: #3d3936; --accent: #fb923c;
+  --new: #fdba74;     --new-soft: #43210d;
+  --cooking: #fde047; --cooking-soft: #3a300a;
+  --served: #86efac;  --served-soft: #12331f;
+  --danger: #fca5a5;  --danger-soft: #451616;
+  color-scheme: dark;
+}
+
+/* ===== 2. 基礎 ===== */
+* { box-sizing: border-box; min-width: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--bg); color: var(--ink); font: var(--t-md)/1.55 var(--font); }
+body.locked { overflow: hidden; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
+h1 { font-size: var(--t-xl); font-weight: 900; }
+h2 { font-size: var(--t-lg); font-weight: 900; }
+h3 { font-size: var(--t-md); font-weight: 700; }
+a { color: var(--accent); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+.mute { color: var(--mute); }
+.small { font-size: var(--t-sm); }
+.row { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.stack { display: grid; gap: var(--s4); align-content: start; }
+.between { display: flex; justify-content: space-between; gap: var(--s3); align-items: center; }
+
+/* ===== 3. 元件 ===== */
+.btn { min-height: 44px; padding: var(--s2) var(--s4); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); font-weight: 700; }
+.btn:hover:not(:disabled) { background: var(--surface-2); }
+.btn.pri { background: var(--ember); border-color: var(--ember); color: var(--on-ember); }
+.btn.pri:hover:not(:disabled) { background: var(--ember-hover); }
+.btn.danger { color: var(--danger); border-color: currentColor; }
+.btn.on, .btn.on:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.btn.quiet { background: transparent; border-color: transparent; }
+.btn:disabled { opacity: .45; }
+
+.pill { display: inline-block; padding: 2px 10px; border-radius: var(--r-full); font-size: var(--t-xs); font-weight: 700; white-space: nowrap; background: var(--surface-2); color: var(--mute); }
+.pill.new { background: var(--new-soft); color: var(--new); }
+.pill.cooking { background: var(--cooking-soft); color: var(--cooking); }
+.pill.served { background: var(--served-soft); color: var(--served); }
+
+.banner { padding: var(--s3) var(--s4); background: var(--cooking-soft); color: var(--cooking); font-size: var(--t-sm); font-weight: 500; }
+.banner.err { background: var(--danger-soft); color: var(--danger); }
+.banner a { color: inherit; font-weight: 700; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--s4); display: grid; gap: var(--s3); align-content: start; }
+.empty { padding: var(--s5) var(--s4); border: 1px dashed var(--line); border-radius: var(--r-md); color: var(--mute); text-align: center; font-size: var(--t-sm); }
+
+.field { display: grid; gap: var(--s1); font-weight: 700; font-size: var(--t-sm); }
+.input { width: 100%; min-height: 44px; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); font-size: 16px; font-weight: 400; }
+fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+legend { padding: 0; margin-bottom: var(--s2); font-weight: 700; }
+legend em { margin-left: var(--s2); font-style: normal; font-size: var(--t-xs); color: var(--accent); }
+.opt { display: flex; align-items: center; gap: var(--s3); min-height: 48px; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.opt:has(input:checked) { border-color: var(--ember); background: var(--new-soft); }
+.opt input { flex: none; width: 20px; height: 20px; accent-color: var(--ember); }
+.opt small { margin-left: auto; text-align: right; font-size: var(--t-xs); color: var(--mute); }
+.qty { display: flex; align-items: center; gap: var(--s3); }
+.qty button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: var(--r-full); background: var(--surface); font-size: var(--t-lg); line-height: 1; }
+.qty b { min-width: 2ch; text-align: center; }
+
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }
+th, td { padding: var(--s2); border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+th { color: var(--mute); font-weight: 500; }
+.r { text-align: right; }
+
+.scrim { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; background: rgb(0 0 0 / .6); }
+.sheet { display: flex; flex-direction: column; width: 100%; max-width: 640px; max-height: 92vh; max-height: 92dvh; background: var(--bg); border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--shadow); }
+.sheet > header { display: flex; justify-content: space-between; gap: var(--s3); align-items: flex-start; padding: var(--s4) var(--s4) var(--s3); border-bottom: 1px solid var(--line); }
+.sheet > .body { display: grid; gap: var(--s5); align-content: start; padding: var(--s4); overflow-y: auto; }
+.sheet > footer { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.x { flex: none; width: 44px; height: 44px; margin: -8px -8px 0 0; border: 0; border-radius: var(--r-full); background: transparent; font-size: 26px; line-height: 1; color: var(--mute); }
+@media (min-width: 700px) { .scrim { align-items: center; } .sheet { border-radius: var(--r-lg); } }
+
+#toast { border: 1px solid var(--bg); position: fixed; left: 50%; top: calc(16px + env(safe-area-inset-top)); z-index: 40; box-shadow: var(--shadow); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: var(--s3) var(--s4); border-radius: var(--r-sm); background: var(--ink); color: var(--bg); font-size: var(--t-sm); font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .2s; }
+#toast.on { opacity: 1; }
+#busy { position: fixed; inset: 0 0 auto; z-index: 50; height: 3px; overflow: hidden; visibility: hidden; }
+#busy.on { visibility: visible; }
+#busy::after { content: ""; display: block; width: 40%; height: 100%; background: var(--ember); animation: slide 1s infinite linear; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+/* ===== 4. 首頁與登入 ===== */
+.home { max-width: 760px; margin: 0 auto; padding-bottom: var(--s6); }
+.hero { position: relative; overflow: hidden; padding: var(--s6) var(--s4) 0; }
+.hero .deg { display: block; margin-top: var(--s4); font-size: var(--t-hero); font-weight: 900; line-height: .95; letter-spacing: -.04em; color: var(--ember); }
+.slab { display: block; width: 100%; height: auto; margin-top: var(--s2); }
+.home .inner { display: grid; gap: var(--s6); padding: var(--s5) var(--s4) 0; }
+.tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: var(--s2); }
+.tgrid button { aspect-ratio: 1; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); font-size: var(--t-lg); font-weight: 900; }
+.tgrid button:hover { background: var(--ember); border-color: var(--ember); color: var(--on-ember); }
+.login { max-width: 420px; margin: 0 auto; padding: var(--s6) var(--s4); }
+
+/* ===== 5. 客人點餐頁 ===== */
+.chead { padding: var(--s4); max-width: 760px; margin: 0 auto; }
+.tno { flex: none; padding: var(--s1) var(--s3); border-radius: var(--r-sm); background: var(--ember); color: var(--on-ember); font-weight: 900; font-size: var(--t-lg); }
+.cats { position: sticky; top: 0; z-index: 5; display: flex; gap: var(--s1); overflow-x: auto; padding: var(--s2) var(--s3); background: var(--surface-2); scrollbar-width: none; }
+.cats::-webkit-scrollbar { display: none; }
+.cats button { flex: none; min-height: 44px; padding: 0 var(--s3); border: 0; border-radius: var(--r-sm); background: transparent; font-size: var(--t-sm); font-weight: 700; }
+.cats button:hover { background: var(--surface); }
+.cats button[aria-current=true] { background: var(--ember); color: var(--on-ember); }
+.cmain { display: grid; gap: var(--s6); max-width: 760px; margin: 0 auto; padding: var(--s4) var(--s4) 128px; }
+#mine:empty { display: none; }
+.sec { scroll-margin-top: 72px; }
+.sec .note { margin-top: var(--s1); font-size: var(--t-sm); color: var(--mute); }
+.item { display: grid; grid-template-columns: 1fr auto; gap: var(--s1) var(--s4); width: 100%; padding: var(--s4) 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; }
+.item:hover:not(:disabled) .nm { color: var(--accent); }
+.item:disabled { opacity: .5; }
+.item .nm { font-size: 17px; font-weight: 700; }
+.item .en, .item .ds { font-size: var(--t-xs); color: var(--mute); }
+.item .ds { grid-column: 1 / -1; max-width: 60ch; }
+.item .pr { text-align: right; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.item .pr span { margin-right: var(--s2); font-size: var(--t-xs); font-weight: 400; color: var(--mute); }
+.ord { display: grid; gap: var(--s2); padding-top: var(--s3); border-top: 1px solid var(--line); }
+.ln { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s3); }
+.ln .o, .ln .n { grid-column: 1 / -1; font-size: var(--t-xs); color: var(--mute); }
+.ln .n { color: var(--accent); font-weight: 700; }
+.tot { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s3); padding-top: var(--s3); border-top: 2px solid var(--ink); }
+.tot b { font-size: var(--t-lg); }
+.cartbar { position: fixed; inset: auto 0 0; z-index: 6; background: var(--surface-2); border-top: 1px solid var(--line); }
+.cartbar > div { max-width: 760px; margin: 0 auto; padding: var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom)); }
+.cartbar b { font-size: var(--t-lg); }
+
+/* ===== 6. 後台 ===== */
+.shead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); background: #161514; color: #f7f4f1; }
+.shead h1 { margin-right: auto; font-size: var(--t-md); }
+.tabs { display: flex; gap: var(--s1); overflow-x: auto; }
+.tabs button, .shead .btn { flex: none; min-height: 44px; padding: 0 var(--s3); border: 0; border-radius: var(--r-sm); background: transparent; color: inherit; font-weight: 700; }
+.tabs button:hover, .shead .btn:hover:not(:disabled) { background: #2e2b29; }
+.tabs button[aria-selected=true] { background: var(--ember); color: var(--on-ember); }
+.cnt { display: inline-block; min-width: 22px; margin-left: var(--s1); padding: 0 6px; border-radius: var(--r-full); background: #fff; color: #9a3412; font-size: var(--t-xs); text-align: center; }
+.smain { display: grid; gap: var(--s5); max-width: 1280px; margin: 0 auto; padding: var(--s4); }
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); align-items: start; }
+.col { display: grid; gap: var(--s3); }
+.tk { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
+.tk .hd { display: flex; justify-content: space-between; align-items: center; padding: var(--s2) var(--s4); }
+.tk .hd b { font-size: var(--t-lg); font-weight: 900; }
+.tk.new .hd { background: var(--ember); color: var(--on-ember); }
+.tk.cooking .hd { background: var(--cooking-soft); color: var(--cooking); }
+.tk.served .hd { background: var(--served-soft); color: var(--served); }
+.tk .bd { display: grid; gap: var(--s3); padding: var(--s3) var(--s4) var(--s4); }
+.tk .li { font-weight: 700; }
+.tk .cd { margin-right: 6px; padding: 0 6px; border-radius: 4px; background: var(--ink); color: var(--bg); font-size: var(--t-sm); }
+.tk .op { font-size: var(--t-sm); color: var(--mute); }
+.tk .nt { font-size: var(--t-sm); color: var(--danger); font-weight: 700; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s3); }
+.kpi { padding: var(--s3) var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
+.kpi span { font-size: var(--t-xs); color: var(--mute); }
+.kpi b { display: block; font-size: 26px; font-weight: 900; line-height: 1.3; }
+.floor { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: var(--s3); }
+.tb { display: grid; gap: var(--s1); align-content: start; justify-items: start; min-height: 116px; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); text-align: left; }
+.tb > b { font-size: 26px; font-weight: 900; line-height: 1.1; }
+.tb.empty-t { background: transparent; }
+.tb.call { background: var(--new-soft); border-color: var(--ember); }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--s4); }
+.bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: var(--s1); align-items: end; height: 180px; padding-top: var(--s5); border-bottom: 1px solid var(--line); }
+.bars div { position: relative; min-height: 0; border-radius: 4px 4px 0 0; background: var(--ember); }
+.bars span { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); font-size: 12px; color: var(--mute); white-space: nowrap; }
+.barlab { display: grid; grid-template-columns: repeat(12, 1fr); gap: var(--s1); font-size: 12px; color: var(--mute); text-align: center; }
+.rank { display: grid; gap: var(--s3); }
+.rank div { display: grid; grid-template-columns: 1fr auto; gap: var(--s1) var(--s3); font-size: var(--t-sm); }
+.rank i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--ember); }
+.qrs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s3); }
+.qr { padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-md); background: #fff; color: #161514; text-align: center; }
+.qr svg { display: block; width: 100%; height: auto; }
+
+@media (max-width: 860px) { .board { grid-template-columns: 1fr; } .tabs { order: 3; width: 100%; } .tabs button { padding: 0 10px; font-size: var(--t-sm); } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: 3s !important; scroll-behavior: auto !important; } }
+@media print { .shead, .noprint, .banner { display: none !important; } .qrs { grid-template-columns: repeat(3, 1fr); } .qr { break-inside: avoid; } }
+</style>
+</head>
+<body class="theme-dark">
+<div id="busy"></div>
+<div id="app"><p style="padding:24px">載入中…</p></div>
+<div id="sheet"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>這個網站需要開啟 JavaScript。</noscript>
+<script>
+// 菜單的文字與選項。價格和售完狀態以 Google 試算表「菜單」工作表為準，這裡的價格只在還沒連上時顯示。
+window.CAIRNS_MENU = (() => {
+  const SALADS = [["舒肥雞肉凱撒沙拉", "蛋、小麥、乳製品"], ["花香野菇沙拉", ""], ["金沙海味沙拉", "海鮮、甲殼類"], ["美式牛肉捲餅", "麥"]];
+  const SOUPS = [["牛肝蕈奶油濃湯", "奶"], ["番茄海鮮湯", "甲殼類、海鮮類"], ["無花果雞湯", ""]];
+  const DRINKS = [["美式黑咖啡（冰）", "無糖"], ["美式黑咖啡（熱）", "無糖"], ["馥列白咖啡（熱）", "無糖"], ["生椰厚拿鐵咖啡（冰）", ""], ["黃金蕎麥茶（冰）", "無糖、不含咖啡因"], ["黃金蕎麥茶（熱）", "無糖、不含咖啡因"], ["泰式冰磚奶茶（冰）", ""], ["R-13 蘋果紅茶（熱）", ""], ["柚香四季春（冰）", ""], ["冷泡四季春（冰）", "無糖"], ["草莓波波氣泡飲（冰）", ""]];
+  const DESSERTS = [["烤糖奶蓋巴斯克乳酪蛋糕", "蛋、奶"], ["法式焦糖布丁", "蛋、奶"], ["起司玫瑰鹽焦糖冰淇淋搭杏仁脆片", "蛋、奶、堅果"]];
+
+  const four = (p, pre) => [
+    { k: p + "salad", t: pre + "沙拉", o: SALADS },
+    { k: p + "soup", t: pre + "湯品", o: SOUPS, up: true },
+    { k: p + "drink", t: pre + "飲料", o: DRINKS },
+    { k: p + "dessert", t: pre + "甜點", o: DESSERTS }];
+  const SETS = {
+    none: [],
+    full: four("", ""),
+    full2: [...four("a_", "第 1 位 "), ...four("b_", "第 2 位 ")],
+    lunch: [{ k: "salad", t: "沙拉", o: [SALADS[0], SALADS[3]] }, { k: "soup", t: "湯品", o: SOUPS, up: true }, { k: "drink", t: "飲料", o: DRINKS }],
+    veg: [{ k: "main", t: "主餐", o: [["凱恩斯義大利麵", "全素"], ["凱恩斯燉飯", "蛋奶素"]] }, { k: "fixedsoup", t: "湯品", fixed: "湯品、沙拉、甜點為固定搭配", up: true }, { k: "drink", t: "飲料", o: DRINKS }],
+    kid: [{ k: "main", t: "主餐", o: [["澳洲穀飼150天無骨牛小排 120g", ""], ["紐西蘭PS頂級招牌牛菲力 120g", ""], ["美國玉米雞 150g", ""]] }, { k: "cook", t: "料理方式", o: [["體驗岩燒", ""], ["由主廚料理", ""]] }, { k: "soup", t: "湯品", o: SOUPS, up: true }, { k: "drink", t: "飲料", o: DRINKS }, { k: "dessert", t: "甜點", o: DESSERTS }]
+  };
+
+  const CATS = [["limited", "殘酷限量"], ["duo", "雙人共享"], ["combo", "雙拼主餐"], ["surf", "饕客海陸"], ["hot", "人氣火燙"], ["gourmet", "老饕專區"], ["nonbeef", "非牛專區"], ["vegkid", "蔬食・兒童"], ["lunch", "午間輕食"], ["side", "人氣加點"], ["drink", "酒水飲料"]];
+  const INC = "主餐價格含一份美味副餐";
+  const NOTES = {
+    limited: INC + "：前菜、開胃醋、沙拉、季節時蔬、麵包、湯品、飲料、甜點。", duo: "兩位共享，含兩份美味副餐。",
+    combo: INC + "。", surf: INC + "。", hot: "軟嫩口感。" + INC + "。", gourmet: "香醇多汁與經典風味。" + INC + "。", nonbeef: INC + "。",
+    drink: "未成年請勿飲酒，禁止酒駕。"
+  };
+
+  const I = (id, cat, name, en, v, set, ds) => ({ id, cat, name, en, v, set, ds: ds || "" });
+  const ITEMS = [
+    I("chateau", "limited", "夏多布里昂牛排", "NZ PS Chateaubriand Steak", [["200g", 1680]], "full", "每頭牛僅有四客，取用中段菲力。產地紐西蘭，建議 3–5 分熟。"),
+    I("mega", "duo", "夠滿足海陸雙人套餐", "Mega Combo Set Meal for 2", [["雙人", 2980]], "full2", "澳洲M8-9梅花沙朗100g、日本A5丹佛牛排100g、美國平鐵牛排100g、紐西蘭牛舌4片、西班牙松阪豬100g、美國玉米雞100g、北洋大干貝2顆、阿根廷海紅蝦2尾。"),
+    I("wagyu2", "combo", "和牛雙享", "AU Wagyu + A5 Wagyu", [["", 1880]], "full", "澳洲和牛 M8-M9 150g、日本 A5 和牛 100g。"),
+    I("feijiang", "combo", "菲降不可", "NZ PS Eye Fillet + US Prime Chuck Flap", [["", 1480]], "full", "紐西蘭PS頂級招牌牛菲力100g、美國PR頂級牛霜降100g。"),
+    I("feitong", "combo", "菲同小可", "NZ PS Eye Fillet + AU Boneless Short Rib", [["", 1480]], "full", "紐西蘭PS頂級招牌牛菲力100g、澳洲穀飼150天無骨牛小排100g。"),
+    I("surfA", "surf", "A 饕客海陸", "A5 Wagyu Denver Steak & Giant Prawn", [["", 1780]], "full", "日本A5丹佛牛排150g、北洋大干貝1顆、野生南洋手掌巨海蝦1尾、海礁鮮鮑魚1顆。"),
+    I("surfB", "surf", "B 饕客海陸", "NZ PS Eye Fillet & Giant Prawn", [["", 1780]], "full", "紐西蘭PS頂級招牌牛菲力200g、北洋大干貝1顆、野生南洋手掌巨海蝦1尾、海礁鮮鮑魚1顆。"),
+    I("fillet", "hot", "紐西蘭PS頂級招牌牛菲力", "NZ PS Eye Fillet", [["200g", 1480], ["300g", 1880]], "full", "前腰脊內側，口感最軟嫩。建議 3–5 分熟。"),
+    I("flatiron", "hot", "美國平鐵牛排", "US Flat Iron Steak", [["200g", 980], ["300g", 1280]], "full", "板腱部位，側邊帶一條嫩筋。建議 3–5 分熟。"),
+    I("auwagyu", "hot", "澳洲和牛", "AU Wagyu M8-M9", [["200g", 1600]], "full", "腹脅部位，油花豐富、口感彈牙。建議 5–7 分熟。"),
+    I("chuckflap", "gourmet", "美國PR頂級牛霜降", "US Prime Angus Chuck Flap", [["250g", 1650]], "full", "翼板部位，油花豐富。建議 5–7 分熟。"),
+    I("shortrib", "gourmet", "澳洲穀飼150天無骨牛小排", "AU Boneless Short Rib", [["200g", 1350], ["300g", 1750]], "full", "肋骨部位，油花豐富、口感彈牙。建議 5–7 分熟。"),
+    I("chuckeye", "gourmet", "澳洲M8-9梅花沙朗牛排", "AU Wagyu M8-M9 Chuck Eye Roll", [["200g", 1260], ["300g", 1520]], "full", "肩胛部位，肉質紮實帶嫩筋。建議 5–7 分熟。"),
+    I("ribeye", "gourmet", "美國安格斯認證牛肋眼", "USA CAB Angus Ribeye Steak", [["300g", 1690]], "full", "肋脊部位，建議油花搭配瘦肉一同享用。建議 3–5 分熟。"),
+    I("lamb", "nonbeef", "紐西蘭法式羊排", "NZ French Lamb Chops", [["300g", 1090]], "full", "草飼小羔羊。建議 7 分至全熟。"),
+    I("porkcheek", "nonbeef", "西班牙松阪豬", "ES Pork Cheek", [["250g", 920]], "full", "脆口彈牙。建議全熟。"),
+    I("pluma", "nonbeef", "西班牙豬老饕", "ES Pork Pluma", [["200g", 1080]], "full", "豬肋眼上蓋肉，口感軟嫩。建議 7 分至全熟。"),
+    I("chicken", "nonbeef", "美國玉米雞", "US Chicken Thigh", [["300g", 690]], "full", "去骨雞腿肉。建議全熟。"),
+    I("seafood", "nonbeef", "海鮮總匯組合", "Seafood Platter", [["", 1190]], "full", "智利大西洋鮭魚150g、北洋大干貝1顆、船捕鮮小卷1尾、阿根廷海紅蝦1尾、海礁鮮鮑魚1顆。"),
+    I("veg", "vegkid", "義式蔬食套餐", "Vegetarian Meal", [["", 620]], "veg", "固定六道：沙拉、主餐、湯品、歐式麵包、飲料、甜點（含奶蛋）。"),
+    I("kid", "vegkid", "兒童餐", "Children's Meal", [["", 560]], "kid", "限 12 歲以下孩童點用。固定套餐：主餐、湯品、歐式麵包、飲料、甜點。"),
+    I("l-fillet", "lunch", "紐西蘭PS頂級招牌牛菲力", "NZ PS Eye Fillet", [["150g", 880]], "lunch", "建議 3–5 分熟。"),
+    I("l-shortrib", "lunch", "澳洲穀飼150天無骨牛小排", "AU Boneless Short Rib", [["150g", 840]], "lunch", "建議 5–7 分熟。"),
+    I("l-chuckeye", "lunch", "澳洲M8-9梅花沙朗牛排", "AU Wagyu M8-M9 Chuck Eye Roll", [["150g", 780]], "lunch", "建議 5–7 分熟。"),
+    I("l-flatiron", "lunch", "美國平鐵牛排", "US Flat Iron Steak", [["150g", 650]], "lunch", "建議 3–5 分熟。"),
+    I("l-chicken", "lunch", "美國玉米雞", "US Chicken Thigh", [["150g", 480]], "lunch", "建議全熟。"),
+    I("l-pork", "lunch", "西班牙松阪豬", "ES Pork Cheek", [["150g", 580]], "lunch", "建議全熟。"),
+    I("l-salmon", "lunch", "智利大西洋鮭魚", "CL Salmon", [["150g", 580]], "lunch", "建議 7 分至全熟。"),
+    I("s-tongue", "side", "紐西蘭牛舌", "NZ Sliced Beef Tongue", [["6片", 239]], "none"),
+    I("s-scallop", "side", "北洋大干貝", "North Pacific Scallop", [["2顆", 199]], "none"),
+    I("s-prawn", "side", "阿根廷海紅蝦", "AR Red Prawn", [["2尾", 149]], "none"),
+    I("s-squid", "side", "船捕鮮小卷", "Boat Caught Neritic Squid", [["1尾", 109]], "none"),
+    I("s-giant", "side", "野生南洋手掌巨海蝦", "Wild Caught Giant Prawn", [["1尾", 299]], "none"),
+    I("s-spa", "side", "海鮮拼盤 A", "Seafood Platter A", [["", 239]], "none", "北洋大干貝、船捕鮮小卷、阿根廷海紅蝦各一。"),
+    I("s-spb", "side", "海鮮拼盤 B", "Seafood Platter B", [["", 239]], "none", "北洋大干貝、船捕鮮小卷、海礁鮮鮑魚各一。"),
+    I("x-vegdrink", "side", "副餐單點：配菜與飲品", "Seasonal Vegetable and Beverage", [["每份", 100]], "none", "飲料品項請寫在備註。"),
+    I("x-set", "side", "副餐單點：沙拉、湯品（附歐式麵包）與甜點", "Salad, Soup, Dessert", [["每份", 180]], "none", "品項請寫在備註。"),
+    I("x-puff", "side", "雙層螺旋脆皮湯（附歐式麵包）", "Double Layers Puff Pastry Soup", [["每份", 220]], "none", "湯品口味請寫在備註。"),
+    I("x-bread", "side", "歐式麵包與續點外帶", "Take Away Bread", [["每顆", 25]], "none"),
+    I("w-house", "drink", "侍酒師推薦搭餐紅酒", "House Wine", [["杯", 150]], "none"),
+    I("w-reddeer", "drink", "澳洲 紅鹿 20", "AU Auswan Creek Red Deer Station Shiraz", [["瓶", 880]], "none"),
+    I("w-dona", "drink", "智利 佛倫西亞 卡貝納特級", "CL Dona Florencia Cabernet Sauvignon", [["瓶", 580]], "none"),
+    I("w-wolf", "drink", "澳洲 禾富 碧亞拉 希哈", "AU Wolf Blass Bilyara Shiraz", [["瓶", 760]], "none"),
+    I("w-marl", "drink", "紐西蘭 馬爾堡葡萄藤 白蘇維儂", "NZ Marlborough Vine Sauvignon Blanc", [["瓶", 790]], "none"),
+    I("b-gold", "drink", "台灣金牌啤酒", "Taiwan Gold Beer", [["330ml", 120]], "none"),
+    I("b-hein", "drink", "海尼根啤酒", "Heineken Beer", [["330ml", 120]], "none"),
+    I("d-coke", "drink", "可口可樂", "Coca-Cola", [["250ml", 30]], "none"),
+    I("d-sprite", "drink", "雪碧", "Sprite", [["250ml", 30]], "none")
+  ];
+  return { CATS, NOTES, ITEMS, SETS, UPGRADE_PRICE: 50, SERVICE_RATE: 0.10 };
+})();
+</script>
+<script>
+//---------------------------------------------------------------------
+//
+// QR Code Generator for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//  http://www.opensource.org/licenses/mit-license.php
+//
+// The word 'QR Code' is registered trademark of
+// DENSO WAVE INCORPORATED
+//  http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+
+var qrcode = function() {
+
+  //---------------------------------------------------------------------
+  // qrcode
+  //---------------------------------------------------------------------
+
+  /**
+   * qrcode
+   * @param typeNumber 1 to 40
+   * @param errorCorrectionLevel 'L','M','Q','H'
+   */
+  var qrcode = function(typeNumber, errorCorrectionLevel) {
+
+    var PAD0 = 0xEC;
+    var PAD1 = 0x11;
+
+    var _typeNumber = typeNumber;
+    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var _modules = null;
+    var _moduleCount = 0;
+    var _dataCache = null;
+    var _dataList = [];
+
+    var _this = {};
+
+    var makeImpl = function(test, maskPattern) {
+
+      _moduleCount = _typeNumber * 4 + 17;
+      _modules = function(moduleCount) {
+        var modules = new Array(moduleCount);
+        for (var row = 0; row < moduleCount; row += 1) {
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1) {
+            modules[row][col] = null;
+          }
+        }
+        return modules;
+      }(_moduleCount);
+
+      setupPositionProbePattern(0, 0);
+      setupPositionProbePattern(_moduleCount - 7, 0);
+      setupPositionProbePattern(0, _moduleCount - 7);
+      setupPositionAdjustPattern();
+      setupTimingPattern();
+      setupTypeInfo(test, maskPattern);
+
+      if (_typeNumber >= 7) {
+        setupTypeNumber(test);
+      }
+
+      if (_dataCache == null) {
+        _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
+      }
+
+      mapData(_dataCache, maskPattern);
+    };
+
+    var setupPositionProbePattern = function(row, col) {
+
+      for (var r = -1; r <= 7; r += 1) {
+
+        if (row + r <= -1 || _moduleCount <= row + r) continue;
+
+        for (var c = -1; c <= 7; c += 1) {
+
+          if (col + c <= -1 || _moduleCount <= col + c) continue;
+
+          if ( (0 <= r && r <= 6 && (c == 0 || c == 6) )
+              || (0 <= c && c <= 6 && (r == 0 || r == 6) )
+              || (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+            _modules[row + r][col + c] = true;
+          } else {
+            _modules[row + r][col + c] = false;
+          }
+        }
+      }
+    };
+
+    var getBestMaskPattern = function() {
+
+      var minLostPoint = 0;
+      var pattern = 0;
+
+      for (var i = 0; i < 8; i += 1) {
+
+        makeImpl(true, i);
+
+        var lostPoint = QRUtil.getLostPoint(_this);
+
+        if (i == 0 || minLostPoint > lostPoint) {
+          minLostPoint = lostPoint;
+          pattern = i;
+        }
+      }
+
+      return pattern;
+    };
+
+    var setupTimingPattern = function() {
+
+      for (var r = 8; r < _moduleCount - 8; r += 1) {
+        if (_modules[r][6] != null) {
+          continue;
+        }
+        _modules[r][6] = (r % 2 == 0);
+      }
+
+      for (var c = 8; c < _moduleCount - 8; c += 1) {
+        if (_modules[6][c] != null) {
+          continue;
+        }
+        _modules[6][c] = (c % 2 == 0);
+      }
+    };
+
+    var setupPositionAdjustPattern = function() {
+
+      var pos = QRUtil.getPatternPosition(_typeNumber);
+
+      for (var i = 0; i < pos.length; i += 1) {
+
+        for (var j = 0; j < pos.length; j += 1) {
+
+          var row = pos[i];
+          var col = pos[j];
+
+          if (_modules[row][col] != null) {
+            continue;
+          }
+
+          for (var r = -2; r <= 2; r += 1) {
+
+            for (var c = -2; c <= 2; c += 1) {
+
+              if (r == -2 || r == 2 || c == -2 || c == 2
+                  || (r == 0 && c == 0) ) {
+                _modules[row + r][col + c] = true;
+              } else {
+                _modules[row + r][col + c] = false;
+              }
+            }
+          }
+        }
+      }
+    };
+
+    var setupTypeNumber = function(test) {
+
+      var bits = QRUtil.getBCHTypeNumber(_typeNumber);
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[Math.floor(i / 3)][i % 3 + _moduleCount - 8 - 3] = mod;
+      }
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[i % 3 + _moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+      }
+    };
+
+    var setupTypeInfo = function(test, maskPattern) {
+
+      var data = (_errorCorrectionLevel << 3) | maskPattern;
+      var bits = QRUtil.getBCHTypeInfo(data);
+
+      // vertical
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 6) {
+          _modules[i][8] = mod;
+        } else if (i < 8) {
+          _modules[i + 1][8] = mod;
+        } else {
+          _modules[_moduleCount - 15 + i][8] = mod;
+        }
+      }
+
+      // horizontal
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 8) {
+          _modules[8][_moduleCount - i - 1] = mod;
+        } else if (i < 9) {
+          _modules[8][15 - i - 1 + 1] = mod;
+        } else {
+          _modules[8][15 - i - 1] = mod;
+        }
+      }
+
+      // fixed module
+      _modules[_moduleCount - 8][8] = (!test);
+    };
+
+    var mapData = function(data, maskPattern) {
+
+      var inc = -1;
+      var row = _moduleCount - 1;
+      var bitIndex = 7;
+      var byteIndex = 0;
+      var maskFunc = QRUtil.getMaskFunction(maskPattern);
+
+      for (var col = _moduleCount - 1; col > 0; col -= 2) {
+
+        if (col == 6) col -= 1;
+
+        while (true) {
+
+          for (var c = 0; c < 2; c += 1) {
+
+            if (_modules[row][col - c] == null) {
+
+              var dark = false;
+
+              if (byteIndex < data.length) {
+                dark = ( ( (data[byteIndex] >>> bitIndex) & 1) == 1);
+              }
+
+              var mask = maskFunc(row, col - c);
+
+              if (mask) {
+                dark = !dark;
+              }
+
+              _modules[row][col - c] = dark;
+              bitIndex -= 1;
+
+              if (bitIndex == -1) {
+                byteIndex += 1;
+                bitIndex = 7;
+              }
+            }
+          }
+
+          row += inc;
+
+          if (row < 0 || _moduleCount <= row) {
+            row -= inc;
+            inc = -inc;
+            break;
+          }
+        }
+      }
+    };
+
+    var createBytes = function(buffer, rsBlocks) {
+
+      var offset = 0;
+
+      var maxDcCount = 0;
+      var maxEcCount = 0;
+
+      var dcdata = new Array(rsBlocks.length);
+      var ecdata = new Array(rsBlocks.length);
+
+      for (var r = 0; r < rsBlocks.length; r += 1) {
+
+        var dcCount = rsBlocks[r].dataCount;
+        var ecCount = rsBlocks[r].totalCount - dcCount;
+
+        maxDcCount = Math.max(maxDcCount, dcCount);
+        maxEcCount = Math.max(maxEcCount, ecCount);
+
+        dcdata[r] = new Array(dcCount);
+
+        for (var i = 0; i < dcdata[r].length; i += 1) {
+          dcdata[r][i] = 0xff & buffer.getBuffer()[i + offset];
+        }
+        offset += dcCount;
+
+        var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+        var rawPoly = qrPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+        var modPoly = rawPoly.mod(rsPoly);
+        ecdata[r] = new Array(rsPoly.getLength() - 1);
+        for (var i = 0; i < ecdata[r].length; i += 1) {
+          var modIndex = i + modPoly.getLength() - ecdata[r].length;
+          ecdata[r][i] = (modIndex >= 0)? modPoly.getAt(modIndex) : 0;
+        }
+      }
+
+      var totalCodeCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalCodeCount += rsBlocks[i].totalCount;
+      }
+
+      var data = new Array(totalCodeCount);
+      var index = 0;
+
+      for (var i = 0; i < maxDcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < dcdata[r].length) {
+            data[index] = dcdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      for (var i = 0; i < maxEcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < ecdata[r].length) {
+            data[index] = ecdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      return data;
+    };
+
+    var createData = function(typeNumber, errorCorrectionLevel, dataList) {
+
+      var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectionLevel);
+
+      var buffer = qrBitBuffer();
+
+      for (var i = 0; i < dataList.length; i += 1) {
+        var data = dataList[i];
+        buffer.put(data.getMode(), 4);
+        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+        data.write(buffer);
+      }
+
+      // calc num max data.
+      var totalDataCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalDataCount += rsBlocks[i].dataCount;
+      }
+
+      if (buffer.getLengthInBits() > totalDataCount * 8) {
+        throw 'code length overflow. ('
+          + buffer.getLengthInBits()
+          + '>'
+          + totalDataCount * 8
+          + ')';
+      }
+
+      // end code
+      if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+        buffer.put(0, 4);
+      }
+
+      // padding
+      while (buffer.getLengthInBits() % 8 != 0) {
+        buffer.putBit(false);
+      }
+
+      // padding
+      while (true) {
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD0, 8);
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD1, 8);
+      }
+
+      return createBytes(buffer, rsBlocks);
+    };
+
+    _this.addData = function(data, mode) {
+
+      mode = mode || 'Byte';
+
+      var newData = null;
+
+      switch(mode) {
+      case 'Numeric' :
+        newData = qrNumber(data);
+        break;
+      case 'Alphanumeric' :
+        newData = qrAlphaNum(data);
+        break;
+      case 'Byte' :
+        newData = qr8BitByte(data);
+        break;
+      case 'Kanji' :
+        newData = qrKanji(data);
+        break;
+      default :
+        throw 'mode:' + mode;
+      }
+
+      _dataList.push(newData);
+      _dataCache = null;
+    };
+
+    _this.isDark = function(row, col) {
+      if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) {
+        throw row + ',' + col;
+      }
+      return _modules[row][col];
+    };
+
+    _this.getModuleCount = function() {
+      return _moduleCount;
+    };
+
+    _this.make = function() {
+      if (_typeNumber < 1) {
+        var typeNumber = 1;
+
+        for (; typeNumber < 40; typeNumber++) {
+          var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, _errorCorrectionLevel);
+          var buffer = qrBitBuffer();
+
+          for (var i = 0; i < _dataList.length; i++) {
+            var data = _dataList[i];
+            buffer.put(data.getMode(), 4);
+            buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+            data.write(buffer);
+          }
+
+          var totalDataCount = 0;
+          for (var i = 0; i < rsBlocks.length; i++) {
+            totalDataCount += rsBlocks[i].dataCount;
+          }
+
+          if (buffer.getLengthInBits() <= totalDataCount * 8) {
+            break;
+          }
+        }
+
+        _typeNumber = typeNumber;
+      }
+
+      makeImpl(false, getBestMaskPattern() );
+    };
+
+    _this.createTableTag = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var qrHtml = '';
+
+      qrHtml += '<table style="';
+      qrHtml += ' border-width: 0px; border-style: none;';
+      qrHtml += ' border-collapse: collapse;';
+      qrHtml += ' padding: 0px; margin: ' + margin + 'px;';
+      qrHtml += '">';
+      qrHtml += '<tbody>';
+
+      for (var r = 0; r < _this.getModuleCount(); r += 1) {
+
+        qrHtml += '<tr>';
+
+        for (var c = 0; c < _this.getModuleCount(); c += 1) {
+          qrHtml += '<td style="';
+          qrHtml += ' border-width: 0px; border-style: none;';
+          qrHtml += ' border-collapse: collapse;';
+          qrHtml += ' padding: 0px; margin: 0px;';
+          qrHtml += ' width: ' + cellSize + 'px;';
+          qrHtml += ' height: ' + cellSize + 'px;';
+          qrHtml += ' background-color: ';
+          qrHtml += _this.isDark(r, c)? '#000000' : '#ffffff';
+          qrHtml += ';';
+          qrHtml += '"/>';
+        }
+
+        qrHtml += '</tr>';
+      }
+
+      qrHtml += '</tbody>';
+      qrHtml += '</table>';
+
+      return qrHtml;
+    };
+
+    _this.createSvgTag = function(cellSize, margin, alt, title) {
+
+      var opts = {};
+      if (typeof arguments[0] == 'object') {
+        // Called by options.
+        opts = arguments[0];
+        // overwrite cellSize and margin.
+        cellSize = opts.cellSize;
+        margin = opts.margin;
+        alt = opts.alt;
+        title = opts.title;
+      }
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      // Compose alt property surrogate
+      alt = (typeof alt === 'string') ? {text: alt} : alt || {};
+      alt.text = alt.text || null;
+      alt.id = (alt.text) ? alt.id || 'qrcode-description' : null;
+
+      // Compose title property surrogate
+      title = (typeof title === 'string') ? {text: title} : title || {};
+      title.text = title.text || null;
+      title.id = (title.text) ? title.id || 'qrcode-title' : null;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var c, mc, r, mr, qrSvg='', rect;
+
+      rect = 'l' + cellSize + ',0 0,' + cellSize +
+        ' -' + cellSize + ',0 0,-' + cellSize + 'z ';
+
+      qrSvg += '<svg version="1.1" xmlns="http://www.w3.org/2000/svg"';
+      qrSvg += !opts.scalable ? ' width="' + size + 'px" height="' + size + 'px"' : '';
+      qrSvg += ' viewBox="0 0 ' + size + ' ' + size + '" ';
+      qrSvg += ' preserveAspectRatio="xMinYMin meet"';
+      qrSvg += (title.text || alt.text) ? ' role="img" aria-labelledby="' +
+          escapeXml([title.id, alt.id].join(' ').trim() ) + '"' : '';
+      qrSvg += '>';
+      qrSvg += (title.text) ? '<title id="' + escapeXml(title.id) + '">' +
+          escapeXml(title.text) + '</title>' : '';
+      qrSvg += (alt.text) ? '<description id="' + escapeXml(alt.id) + '">' +
+          escapeXml(alt.text) + '</description>' : '';
+      qrSvg += '<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>';
+      qrSvg += '<path d="';
+
+      for (r = 0; r < _this.getModuleCount(); r += 1) {
+        mr = r * cellSize + margin;
+        for (c = 0; c < _this.getModuleCount(); c += 1) {
+          if (_this.isDark(r, c) ) {
+            mc = c*cellSize+margin;
+            qrSvg += 'M' + mc + ',' + mr + rect;
+          }
+        }
+      }
+
+      qrSvg += '" stroke="transparent" fill="black"/>';
+      qrSvg += '</svg>';
+
+      return qrSvg;
+    };
+
+    _this.createDataURL = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      return createDataURL(size, size, function(x, y) {
+        if (min <= x && x < max && min <= y && y < max) {
+          var c = Math.floor( (x - min) / cellSize);
+          var r = Math.floor( (y - min) / cellSize);
+          return _this.isDark(r, c)? 0 : 1;
+        } else {
+          return 1;
+        }
+      } );
+    };
+
+    _this.createImgTag = function(cellSize, margin, alt) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+
+      var img = '';
+      img += '<img';
+      img += '\u0020src="';
+      img += _this.createDataURL(cellSize, margin);
+      img += '"';
+      img += '\u0020width="';
+      img += size;
+      img += '"';
+      img += '\u0020height="';
+      img += size;
+      img += '"';
+      if (alt) {
+        img += '\u0020alt="';
+        img += escapeXml(alt);
+        img += '"';
+      }
+      img += '/>';
+
+      return img;
+    };
+
+    var escapeXml = function(s) {
+      var escaped = '';
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charAt(i);
+        switch(c) {
+        case '<': escaped += '&lt;'; break;
+        case '>': escaped += '&gt;'; break;
+        case '&': escaped += '&amp;'; break;
+        case '"': escaped += '&quot;'; break;
+        default : escaped += c; break;
+        }
+      }
+      return escaped;
+    };
+
+    var _createHalfASCII = function(margin) {
+      var cellSize = 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r1, r2, p;
+
+      var blocks = {
+        '██': '█',
+        '█ ': '▀',
+        ' █': '▄',
+        '  ': ' '
+      };
+
+      var blocksLastLineNoMargin = {
+        '██': '▀',
+        '█ ': '▀',
+        ' █': ' ',
+        '  ': ' '
+      };
+
+      var ascii = '';
+      for (y = 0; y < size; y += 2) {
+        r1 = Math.floor((y - min) / cellSize);
+        r2 = Math.floor((y + 1 - min) / cellSize);
+        for (x = 0; x < size; x += 1) {
+          p = '█';
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r1, Math.floor((x - min) / cellSize))) {
+            p = ' ';
+          }
+
+          if (min <= x && x < max && min <= y+1 && y+1 < max && _this.isDark(r2, Math.floor((x - min) / cellSize))) {
+            p += ' ';
+          }
+          else {
+            p += '█';
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          ascii += (margin < 1 && y+1 >= max) ? blocksLastLineNoMargin[p] : blocks[p];
+        }
+
+        ascii += '\n';
+      }
+
+      if (size % 2 && margin > 0) {
+        return ascii.substring(0, ascii.length - size - 1) + Array(size+1).join('▀');
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.createASCII = function(cellSize, margin) {
+      cellSize = cellSize || 1;
+
+      if (cellSize < 2) {
+        return _createHalfASCII(margin);
+      }
+
+      cellSize -= 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r, p;
+
+      var white = Array(cellSize+1).join('██');
+      var black = Array(cellSize+1).join('  ');
+
+      var ascii = '';
+      var line = '';
+      for (y = 0; y < size; y += 1) {
+        r = Math.floor( (y - min) / cellSize);
+        line = '';
+        for (x = 0; x < size; x += 1) {
+          p = 1;
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r, Math.floor((x - min) / cellSize))) {
+            p = 0;
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          line += p ? white : black;
+        }
+
+        for (r = 0; r < cellSize; r += 1) {
+          ascii += line + '\n';
+        }
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.renderTo2dContext = function(context, cellSize) {
+      cellSize = cellSize || 2;
+      var length = _this.getModuleCount();
+      for (var row = 0; row < length; row++) {
+        for (var col = 0; col < length; col++) {
+          context.fillStyle = _this.isDark(row, col) ? 'black' : 'white';
+          context.fillRect(row * cellSize, col * cellSize, cellSize, cellSize);
+        }
+      }
+    }
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrcode.stringToBytes
+  //---------------------------------------------------------------------
+
+  qrcode.stringToBytesFuncs = {
+    'default' : function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        bytes.push(c & 0xff);
+      }
+      return bytes;
+    }
+  };
+
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['default'];
+
+  //---------------------------------------------------------------------
+  // qrcode.createStringToBytes
+  //---------------------------------------------------------------------
+
+  /**
+   * @param unicodeData base64 string of byte array.
+   * [16bit Unicode],[16bit Bytes], ...
+   * @param numChars
+   */
+  qrcode.createStringToBytes = function(unicodeData, numChars) {
+
+    // create conversion map.
+
+    var unicodeMap = function() {
+
+      var bin = base64DecodeInputStream(unicodeData);
+      var read = function() {
+        var b = bin.read();
+        if (b == -1) throw 'eof';
+        return b;
+      };
+
+      var count = 0;
+      var unicodeMap = {};
+      while (true) {
+        var b0 = bin.read();
+        if (b0 == -1) break;
+        var b1 = read();
+        var b2 = read();
+        var b3 = read();
+        var k = String.fromCharCode( (b0 << 8) | b1);
+        var v = (b2 << 8) | b3;
+        unicodeMap[k] = v;
+        count += 1;
+      }
+      if (count != numChars) {
+        throw count + ' != ' + numChars;
+      }
+
+      return unicodeMap;
+    }();
+
+    var unknownChar = '?'.charCodeAt(0);
+
+    return function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        if (c < 128) {
+          bytes.push(c);
+        } else {
+          var b = unicodeMap[s.charAt(i)];
+          if (typeof b == 'number') {
+            if ( (b & 0xff) == b) {
+              // 1byte
+              bytes.push(b);
+            } else {
+              // 2bytes
+              bytes.push(b >>> 8);
+              bytes.push(b & 0xff);
+            }
+          } else {
+            bytes.push(unknownChar);
+          }
+        }
+      }
+      return bytes;
+    };
+  };
+
+  //---------------------------------------------------------------------
+  // QRMode
+  //---------------------------------------------------------------------
+
+  var QRMode = {
+    MODE_NUMBER :    1 << 0,
+    MODE_ALPHA_NUM : 1 << 1,
+    MODE_8BIT_BYTE : 1 << 2,
+    MODE_KANJI :     1 << 3
+  };
+
+  //---------------------------------------------------------------------
+  // QRErrorCorrectionLevel
+  //---------------------------------------------------------------------
+
+  var QRErrorCorrectionLevel = {
+    L : 1,
+    M : 0,
+    Q : 3,
+    H : 2
+  };
+
+  //---------------------------------------------------------------------
+  // QRMaskPattern
+  //---------------------------------------------------------------------
+
+  var QRMaskPattern = {
+    PATTERN000 : 0,
+    PATTERN001 : 1,
+    PATTERN010 : 2,
+    PATTERN011 : 3,
+    PATTERN100 : 4,
+    PATTERN101 : 5,
+    PATTERN110 : 6,
+    PATTERN111 : 7
+  };
+
+  //---------------------------------------------------------------------
+  // QRUtil
+  //---------------------------------------------------------------------
+
+  var QRUtil = function() {
+
+    var PATTERN_POSITION_TABLE = [
+      [],
+      [6, 18],
+      [6, 22],
+      [6, 26],
+      [6, 30],
+      [6, 34],
+      [6, 22, 38],
+      [6, 24, 42],
+      [6, 26, 46],
+      [6, 28, 50],
+      [6, 30, 54],
+      [6, 32, 58],
+      [6, 34, 62],
+      [6, 26, 46, 66],
+      [6, 26, 48, 70],
+      [6, 26, 50, 74],
+      [6, 30, 54, 78],
+      [6, 30, 56, 82],
+      [6, 30, 58, 86],
+      [6, 34, 62, 90],
+      [6, 28, 50, 72, 94],
+      [6, 26, 50, 74, 98],
+      [6, 30, 54, 78, 102],
+      [6, 28, 54, 80, 106],
+      [6, 32, 58, 84, 110],
+      [6, 30, 58, 86, 114],
+      [6, 34, 62, 90, 118],
+      [6, 26, 50, 74, 98, 122],
+      [6, 30, 54, 78, 102, 126],
+      [6, 26, 52, 78, 104, 130],
+      [6, 30, 56, 82, 108, 134],
+      [6, 34, 60, 86, 112, 138],
+      [6, 30, 58, 86, 114, 142],
+      [6, 34, 62, 90, 118, 146],
+      [6, 30, 54, 78, 102, 126, 150],
+      [6, 24, 50, 76, 102, 128, 154],
+      [6, 28, 54, 80, 106, 132, 158],
+      [6, 32, 58, 84, 110, 136, 162],
+      [6, 26, 54, 82, 110, 138, 166],
+      [6, 30, 58, 86, 114, 142, 170]
+    ];
+    var G15 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
+    var G18 = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
+    var G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+
+    var _this = {};
+
+    var getBCHDigit = function(data) {
+      var digit = 0;
+      while (data != 0) {
+        digit += 1;
+        data >>>= 1;
+      }
+      return digit;
+    };
+
+    _this.getBCHTypeInfo = function(data) {
+      var d = data << 10;
+      while (getBCHDigit(d) - getBCHDigit(G15) >= 0) {
+        d ^= (G15 << (getBCHDigit(d) - getBCHDigit(G15) ) );
+      }
+      return ( (data << 10) | d) ^ G15_MASK;
+    };
+
+    _this.getBCHTypeNumber = function(data) {
+      var d = data << 12;
+      while (getBCHDigit(d) - getBCHDigit(G18) >= 0) {
+        d ^= (G18 << (getBCHDigit(d) - getBCHDigit(G18) ) );
+      }
+      return (data << 12) | d;
+    };
+
+    _this.getPatternPosition = function(typeNumber) {
+      return PATTERN_POSITION_TABLE[typeNumber - 1];
+    };
+
+    _this.getMaskFunction = function(maskPattern) {
+
+      switch (maskPattern) {
+
+      case QRMaskPattern.PATTERN000 :
+        return function(i, j) { return (i + j) % 2 == 0; };
+      case QRMaskPattern.PATTERN001 :
+        return function(i, j) { return i % 2 == 0; };
+      case QRMaskPattern.PATTERN010 :
+        return function(i, j) { return j % 3 == 0; };
+      case QRMaskPattern.PATTERN011 :
+        return function(i, j) { return (i + j) % 3 == 0; };
+      case QRMaskPattern.PATTERN100 :
+        return function(i, j) { return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 == 0; };
+      case QRMaskPattern.PATTERN101 :
+        return function(i, j) { return (i * j) % 2 + (i * j) % 3 == 0; };
+      case QRMaskPattern.PATTERN110 :
+        return function(i, j) { return ( (i * j) % 2 + (i * j) % 3) % 2 == 0; };
+      case QRMaskPattern.PATTERN111 :
+        return function(i, j) { return ( (i * j) % 3 + (i + j) % 2) % 2 == 0; };
+
+      default :
+        throw 'bad maskPattern:' + maskPattern;
+      }
+    };
+
+    _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
+      var a = qrPolynomial([1], 0);
+      for (var i = 0; i < errorCorrectLength; i += 1) {
+        a = a.multiply(qrPolynomial([1, QRMath.gexp(i)], 0) );
+      }
+      return a;
+    };
+
+    _this.getLengthInBits = function(mode, type) {
+
+      if (1 <= type && type < 10) {
+
+        // 1 - 9
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 10;
+        case QRMode.MODE_ALPHA_NUM : return 9;
+        case QRMode.MODE_8BIT_BYTE : return 8;
+        case QRMode.MODE_KANJI     : return 8;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 27) {
+
+        // 10 - 26
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 12;
+        case QRMode.MODE_ALPHA_NUM : return 11;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 10;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 41) {
+
+        // 27 - 40
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 14;
+        case QRMode.MODE_ALPHA_NUM : return 13;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 12;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else {
+        throw 'type:' + type;
+      }
+    };
+
+    _this.getLostPoint = function(qrcode) {
+
+      var moduleCount = qrcode.getModuleCount();
+
+      var lostPoint = 0;
+
+      // LEVEL1
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount; col += 1) {
+
+          var sameCount = 0;
+          var dark = qrcode.isDark(row, col);
+
+          for (var r = -1; r <= 1; r += 1) {
+
+            if (row + r < 0 || moduleCount <= row + r) {
+              continue;
+            }
+
+            for (var c = -1; c <= 1; c += 1) {
+
+              if (col + c < 0 || moduleCount <= col + c) {
+                continue;
+              }
+
+              if (r == 0 && c == 0) {
+                continue;
+              }
+
+              if (dark == qrcode.isDark(row + r, col + c) ) {
+                sameCount += 1;
+              }
+            }
+          }
+
+          if (sameCount > 5) {
+            lostPoint += (3 + sameCount - 5);
+          }
+        }
+      };
+
+      // LEVEL2
+
+      for (var row = 0; row < moduleCount - 1; row += 1) {
+        for (var col = 0; col < moduleCount - 1; col += 1) {
+          var count = 0;
+          if (qrcode.isDark(row, col) ) count += 1;
+          if (qrcode.isDark(row + 1, col) ) count += 1;
+          if (qrcode.isDark(row, col + 1) ) count += 1;
+          if (qrcode.isDark(row + 1, col + 1) ) count += 1;
+          if (count == 0 || count == 4) {
+            lostPoint += 3;
+          }
+        }
+      }
+
+      // LEVEL3
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount - 6; col += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row, col + 1)
+              &&  qrcode.isDark(row, col + 2)
+              &&  qrcode.isDark(row, col + 3)
+              &&  qrcode.isDark(row, col + 4)
+              && !qrcode.isDark(row, col + 5)
+              &&  qrcode.isDark(row, col + 6) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount - 6; row += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row + 1, col)
+              &&  qrcode.isDark(row + 2, col)
+              &&  qrcode.isDark(row + 3, col)
+              &&  qrcode.isDark(row + 4, col)
+              && !qrcode.isDark(row + 5, col)
+              &&  qrcode.isDark(row + 6, col) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      // LEVEL4
+
+      var darkCount = 0;
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount; row += 1) {
+          if (qrcode.isDark(row, col) ) {
+            darkCount += 1;
+          }
+        }
+      }
+
+      var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+      lostPoint += ratio * 10;
+
+      return lostPoint;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // QRMath
+  //---------------------------------------------------------------------
+
+  var QRMath = function() {
+
+    var EXP_TABLE = new Array(256);
+    var LOG_TABLE = new Array(256);
+
+    // initialize tables
+    for (var i = 0; i < 8; i += 1) {
+      EXP_TABLE[i] = 1 << i;
+    }
+    for (var i = 8; i < 256; i += 1) {
+      EXP_TABLE[i] = EXP_TABLE[i - 4]
+        ^ EXP_TABLE[i - 5]
+        ^ EXP_TABLE[i - 6]
+        ^ EXP_TABLE[i - 8];
+    }
+    for (var i = 0; i < 255; i += 1) {
+      LOG_TABLE[EXP_TABLE[i] ] = i;
+    }
+
+    var _this = {};
+
+    _this.glog = function(n) {
+
+      if (n < 1) {
+        throw 'glog(' + n + ')';
+      }
+
+      return LOG_TABLE[n];
+    };
+
+    _this.gexp = function(n) {
+
+      while (n < 0) {
+        n += 255;
+      }
+
+      while (n >= 256) {
+        n -= 255;
+      }
+
+      return EXP_TABLE[n];
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrPolynomial
+  //---------------------------------------------------------------------
+
+  function qrPolynomial(num, shift) {
+
+    if (typeof num.length == 'undefined') {
+      throw num.length + '/' + shift;
+    }
+
+    var _num = function() {
+      var offset = 0;
+      while (offset < num.length && num[offset] == 0) {
+        offset += 1;
+      }
+      var _num = new Array(num.length - offset + shift);
+      for (var i = 0; i < num.length - offset; i += 1) {
+        _num[i] = num[i + offset];
+      }
+      return _num;
+    }();
+
+    var _this = {};
+
+    _this.getAt = function(index) {
+      return _num[index];
+    };
+
+    _this.getLength = function() {
+      return _num.length;
+    };
+
+    _this.multiply = function(e) {
+
+      var num = new Array(_this.getLength() + e.getLength() - 1);
+
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        for (var j = 0; j < e.getLength(); j += 1) {
+          num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i) ) + QRMath.glog(e.getAt(j) ) );
+        }
+      }
+
+      return qrPolynomial(num, 0);
+    };
+
+    _this.mod = function(e) {
+
+      if (_this.getLength() - e.getLength() < 0) {
+        return _this;
+      }
+
+      var ratio = QRMath.glog(_this.getAt(0) ) - QRMath.glog(e.getAt(0) );
+
+      var num = new Array(_this.getLength() );
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        num[i] = _this.getAt(i);
+      }
+
+      for (var i = 0; i < e.getLength(); i += 1) {
+        num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i) ) + ratio);
+      }
+
+      // recursive call
+      return qrPolynomial(num, 0).mod(e);
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // QRRSBlock
+  //---------------------------------------------------------------------
+
+  var QRRSBlock = function() {
+
+    var RS_BLOCK_TABLE = [
+
+      // L
+      // M
+      // Q
+      // H
+
+      // 1
+      [1, 26, 19],
+      [1, 26, 16],
+      [1, 26, 13],
+      [1, 26, 9],
+
+      // 2
+      [1, 44, 34],
+      [1, 44, 28],
+      [1, 44, 22],
+      [1, 44, 16],
+
+      // 3
+      [1, 70, 55],
+      [1, 70, 44],
+      [2, 35, 17],
+      [2, 35, 13],
+
+      // 4
+      [1, 100, 80],
+      [2, 50, 32],
+      [2, 50, 24],
+      [4, 25, 9],
+
+      // 5
+      [1, 134, 108],
+      [2, 67, 43],
+      [2, 33, 15, 2, 34, 16],
+      [2, 33, 11, 2, 34, 12],
+
+      // 6
+      [2, 86, 68],
+      [4, 43, 27],
+      [4, 43, 19],
+      [4, 43, 15],
+
+      // 7
+      [2, 98, 78],
+      [4, 49, 31],
+      [2, 32, 14, 4, 33, 15],
+      [4, 39, 13, 1, 40, 14],
+
+      // 8
+      [2, 121, 97],
+      [2, 60, 38, 2, 61, 39],
+      [4, 40, 18, 2, 41, 19],
+      [4, 40, 14, 2, 41, 15],
+
+      // 9
+      [2, 146, 116],
+      [3, 58, 36, 2, 59, 37],
+      [4, 36, 16, 4, 37, 17],
+      [4, 36, 12, 4, 37, 13],
+
+      // 10
+      [2, 86, 68, 2, 87, 69],
+      [4, 69, 43, 1, 70, 44],
+      [6, 43, 19, 2, 44, 20],
+      [6, 43, 15, 2, 44, 16],
+
+      // 11
+      [4, 101, 81],
+      [1, 80, 50, 4, 81, 51],
+      [4, 50, 22, 4, 51, 23],
+      [3, 36, 12, 8, 37, 13],
+
+      // 12
+      [2, 116, 92, 2, 117, 93],
+      [6, 58, 36, 2, 59, 37],
+      [4, 46, 20, 6, 47, 21],
+      [7, 42, 14, 4, 43, 15],
+
+      // 13
+      [4, 133, 107],
+      [8, 59, 37, 1, 60, 38],
+      [8, 44, 20, 4, 45, 21],
+      [12, 33, 11, 4, 34, 12],
+
+      // 14
+      [3, 145, 115, 1, 146, 116],
+      [4, 64, 40, 5, 65, 41],
+      [11, 36, 16, 5, 37, 17],
+      [11, 36, 12, 5, 37, 13],
+
+      // 15
+      [5, 109, 87, 1, 110, 88],
+      [5, 65, 41, 5, 66, 42],
+      [5, 54, 24, 7, 55, 25],
+      [11, 36, 12, 7, 37, 13],
+
+      // 16
+      [5, 122, 98, 1, 123, 99],
+      [7, 73, 45, 3, 74, 46],
+      [15, 43, 19, 2, 44, 20],
+      [3, 45, 15, 13, 46, 16],
+
+      // 17
+      [1, 135, 107, 5, 136, 108],
+      [10, 74, 46, 1, 75, 47],
+      [1, 50, 22, 15, 51, 23],
+      [2, 42, 14, 17, 43, 15],
+
+      // 18
+      [5, 150, 120, 1, 151, 121],
+      [9, 69, 43, 4, 70, 44],
+      [17, 50, 22, 1, 51, 23],
+      [2, 42, 14, 19, 43, 15],
+
+      // 19
+      [3, 141, 113, 4, 142, 114],
+      [3, 70, 44, 11, 71, 45],
+      [17, 47, 21, 4, 48, 22],
+      [9, 39, 13, 16, 40, 14],
+
+      // 20
+      [3, 135, 107, 5, 136, 108],
+      [3, 67, 41, 13, 68, 42],
+      [15, 54, 24, 5, 55, 25],
+      [15, 43, 15, 10, 44, 16],
+
+      // 21
+      [4, 144, 116, 4, 145, 117],
+      [17, 68, 42],
+      [17, 50, 22, 6, 51, 23],
+      [19, 46, 16, 6, 47, 17],
+
+      // 22
+      [2, 139, 111, 7, 140, 112],
+      [17, 74, 46],
+      [7, 54, 24, 16, 55, 25],
+      [34, 37, 13],
+
+      // 23
+      [4, 151, 121, 5, 152, 122],
+      [4, 75, 47, 14, 76, 48],
+      [11, 54, 24, 14, 55, 25],
+      [16, 45, 15, 14, 46, 16],
+
+      // 24
+      [6, 147, 117, 4, 148, 118],
+      [6, 73, 45, 14, 74, 46],
+      [11, 54, 24, 16, 55, 25],
+      [30, 46, 16, 2, 47, 17],
+
+      // 25
+      [8, 132, 106, 4, 133, 107],
+      [8, 75, 47, 13, 76, 48],
+      [7, 54, 24, 22, 55, 25],
+      [22, 45, 15, 13, 46, 16],
+
+      // 26
+      [10, 142, 114, 2, 143, 115],
+      [19, 74, 46, 4, 75, 47],
+      [28, 50, 22, 6, 51, 23],
+      [33, 46, 16, 4, 47, 17],
+
+      // 27
+      [8, 152, 122, 4, 153, 123],
+      [22, 73, 45, 3, 74, 46],
+      [8, 53, 23, 26, 54, 24],
+      [12, 45, 15, 28, 46, 16],
+
+      // 28
+      [3, 147, 117, 10, 148, 118],
+      [3, 73, 45, 23, 74, 46],
+      [4, 54, 24, 31, 55, 25],
+      [11, 45, 15, 31, 46, 16],
+
+      // 29
+      [7, 146, 116, 7, 147, 117],
+      [21, 73, 45, 7, 74, 46],
+      [1, 53, 23, 37, 54, 24],
+      [19, 45, 15, 26, 46, 16],
+
+      // 30
+      [5, 145, 115, 10, 146, 116],
+      [19, 75, 47, 10, 76, 48],
+      [15, 54, 24, 25, 55, 25],
+      [23, 45, 15, 25, 46, 16],
+
+      // 31
+      [13, 145, 115, 3, 146, 116],
+      [2, 74, 46, 29, 75, 47],
+      [42, 54, 24, 1, 55, 25],
+      [23, 45, 15, 28, 46, 16],
+
+      // 32
+      [17, 145, 115],
+      [10, 74, 46, 23, 75, 47],
+      [10, 54, 24, 35, 55, 25],
+      [19, 45, 15, 35, 46, 16],
+
+      // 33
+      [17, 145, 115, 1, 146, 116],
+      [14, 74, 46, 21, 75, 47],
+      [29, 54, 24, 19, 55, 25],
+      [11, 45, 15, 46, 46, 16],
+
+      // 34
+      [13, 145, 115, 6, 146, 116],
+      [14, 74, 46, 23, 75, 47],
+      [44, 54, 24, 7, 55, 25],
+      [59, 46, 16, 1, 47, 17],
+
+      // 35
+      [12, 151, 121, 7, 152, 122],
+      [12, 75, 47, 26, 76, 48],
+      [39, 54, 24, 14, 55, 25],
+      [22, 45, 15, 41, 46, 16],
+
+      // 36
+      [6, 151, 121, 14, 152, 122],
+      [6, 75, 47, 34, 76, 48],
+      [46, 54, 24, 10, 55, 25],
+      [2, 45, 15, 64, 46, 16],
+
+      // 37
+      [17, 152, 122, 4, 153, 123],
+      [29, 74, 46, 14, 75, 47],
+      [49, 54, 24, 10, 55, 25],
+      [24, 45, 15, 46, 46, 16],
+
+      // 38
+      [4, 152, 122, 18, 153, 123],
+      [13, 74, 46, 32, 75, 47],
+      [48, 54, 24, 14, 55, 25],
+      [42, 45, 15, 32, 46, 16],
+
+      // 39
+      [20, 147, 117, 4, 148, 118],
+      [40, 75, 47, 7, 76, 48],
+      [43, 54, 24, 22, 55, 25],
+      [10, 45, 15, 67, 46, 16],
+
+      // 40
+      [19, 148, 118, 6, 149, 119],
+      [18, 75, 47, 31, 76, 48],
+      [34, 54, 24, 34, 55, 25],
+      [20, 45, 15, 61, 46, 16]
+    ];
+
+    var qrRSBlock = function(totalCount, dataCount) {
+      var _this = {};
+      _this.totalCount = totalCount;
+      _this.dataCount = dataCount;
+      return _this;
+    };
+
+    var _this = {};
+
+    var getRsBlockTable = function(typeNumber, errorCorrectionLevel) {
+
+      switch(errorCorrectionLevel) {
+      case QRErrorCorrectionLevel.L :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+      case QRErrorCorrectionLevel.M :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+      case QRErrorCorrectionLevel.Q :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+      case QRErrorCorrectionLevel.H :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+      default :
+        return undefined;
+      }
+    };
+
+    _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
+
+      var rsBlock = getRsBlockTable(typeNumber, errorCorrectionLevel);
+
+      if (typeof rsBlock == 'undefined') {
+        throw 'bad rs block @ typeNumber:' + typeNumber +
+            '/errorCorrectionLevel:' + errorCorrectionLevel;
+      }
+
+      var length = rsBlock.length / 3;
+
+      var list = [];
+
+      for (var i = 0; i < length; i += 1) {
+
+        var count = rsBlock[i * 3 + 0];
+        var totalCount = rsBlock[i * 3 + 1];
+        var dataCount = rsBlock[i * 3 + 2];
+
+        for (var j = 0; j < count; j += 1) {
+          list.push(qrRSBlock(totalCount, dataCount) );
+        }
+      }
+
+      return list;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrBitBuffer
+  //---------------------------------------------------------------------
+
+  var qrBitBuffer = function() {
+
+    var _buffer = [];
+    var _length = 0;
+
+    var _this = {};
+
+    _this.getBuffer = function() {
+      return _buffer;
+    };
+
+    _this.getAt = function(index) {
+      var bufIndex = Math.floor(index / 8);
+      return ( (_buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+    };
+
+    _this.put = function(num, length) {
+      for (var i = 0; i < length; i += 1) {
+        _this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+      }
+    };
+
+    _this.getLengthInBits = function() {
+      return _length;
+    };
+
+    _this.putBit = function(bit) {
+
+      var bufIndex = Math.floor(_length / 8);
+      if (_buffer.length <= bufIndex) {
+        _buffer.push(0);
+      }
+
+      if (bit) {
+        _buffer[bufIndex] |= (0x80 >>> (_length % 8) );
+      }
+
+      _length += 1;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrNumber
+  //---------------------------------------------------------------------
+
+  var qrNumber = function(data) {
+
+    var _mode = QRMode.MODE_NUMBER;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _data;
+
+      var i = 0;
+
+      while (i + 2 < data.length) {
+        buffer.put(strToNum(data.substring(i, i + 3) ), 10);
+        i += 3;
+      }
+
+      if (i < data.length) {
+        if (data.length - i == 1) {
+          buffer.put(strToNum(data.substring(i, i + 1) ), 4);
+        } else if (data.length - i == 2) {
+          buffer.put(strToNum(data.substring(i, i + 2) ), 7);
+        }
+      }
+    };
+
+    var strToNum = function(s) {
+      var num = 0;
+      for (var i = 0; i < s.length; i += 1) {
+        num = num * 10 + chatToNum(s.charAt(i) );
+      }
+      return num;
+    };
+
+    var chatToNum = function(c) {
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      }
+      throw 'illegal char :' + c;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrAlphaNum
+  //---------------------------------------------------------------------
+
+  var qrAlphaNum = function(data) {
+
+    var _mode = QRMode.MODE_ALPHA_NUM;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var s = _data;
+
+      var i = 0;
+
+      while (i + 1 < s.length) {
+        buffer.put(
+          getCode(s.charAt(i) ) * 45 +
+          getCode(s.charAt(i + 1) ), 11);
+        i += 2;
+      }
+
+      if (i < s.length) {
+        buffer.put(getCode(s.charAt(i) ), 6);
+      }
+    };
+
+    var getCode = function(c) {
+
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      } else if ('A' <= c && c <= 'Z') {
+        return c.charCodeAt(0) - 'A'.charCodeAt(0) + 10;
+      } else {
+        switch (c) {
+        case ' ' : return 36;
+        case '$' : return 37;
+        case '%' : return 38;
+        case '*' : return 39;
+        case '+' : return 40;
+        case '-' : return 41;
+        case '.' : return 42;
+        case '/' : return 43;
+        case ':' : return 44;
+        default :
+          throw 'illegal char :' + c;
+        }
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qr8BitByte
+  //---------------------------------------------------------------------
+
+  var qr8BitByte = function(data) {
+
+    var _mode = QRMode.MODE_8BIT_BYTE;
+    var _data = data;
+    var _bytes = qrcode.stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _bytes.length;
+    };
+
+    _this.write = function(buffer) {
+      for (var i = 0; i < _bytes.length; i += 1) {
+        buffer.put(_bytes[i], 8);
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrKanji
+  //---------------------------------------------------------------------
+
+  var qrKanji = function(data) {
+
+    var _mode = QRMode.MODE_KANJI;
+    var _data = data;
+
+    var stringToBytes = qrcode.stringToBytesFuncs['SJIS'];
+    if (!stringToBytes) {
+      throw 'sjis not supported.';
+    }
+    !function(c, code) {
+      // self test for sjis support.
+      var test = stringToBytes(c);
+      if (test.length != 2 || ( (test[0] << 8) | test[1]) != code) {
+        throw 'sjis not supported.';
+      }
+    }('\u53cb', 0x9746);
+
+    var _bytes = stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return ~~(_bytes.length / 2);
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _bytes;
+
+      var i = 0;
+
+      while (i + 1 < data.length) {
+
+        var c = ( (0xff & data[i]) << 8) | (0xff & data[i + 1]);
+
+        if (0x8140 <= c && c <= 0x9FFC) {
+          c -= 0x8140;
+        } else if (0xE040 <= c && c <= 0xEBBF) {
+          c -= 0xC140;
+        } else {
+          throw 'illegal char at ' + (i + 1) + '/' + c;
+        }
+
+        c = ( (c >>> 8) & 0xff) * 0xC0 + (c & 0xff);
+
+        buffer.put(c, 13);
+
+        i += 2;
+      }
+
+      if (i < data.length) {
+        throw 'illegal char at ' + (i + 1);
+      }
+    };
+
+    return _this;
+  };
+
+  //=====================================================================
+  // GIF Support etc.
+  //
+
+  //---------------------------------------------------------------------
+  // byteArrayOutputStream
+  //---------------------------------------------------------------------
+
+  var byteArrayOutputStream = function() {
+
+    var _bytes = [];
+
+    var _this = {};
+
+    _this.writeByte = function(b) {
+      _bytes.push(b & 0xff);
+    };
+
+    _this.writeShort = function(i) {
+      _this.writeByte(i);
+      _this.writeByte(i >>> 8);
+    };
+
+    _this.writeBytes = function(b, off, len) {
+      off = off || 0;
+      len = len || b.length;
+      for (var i = 0; i < len; i += 1) {
+        _this.writeByte(b[i + off]);
+      }
+    };
+
+    _this.writeString = function(s) {
+      for (var i = 0; i < s.length; i += 1) {
+        _this.writeByte(s.charCodeAt(i) );
+      }
+    };
+
+    _this.toByteArray = function() {
+      return _bytes;
+    };
+
+    _this.toString = function() {
+      var s = '';
+      s += '[';
+      for (var i = 0; i < _bytes.length; i += 1) {
+        if (i > 0) {
+          s += ',';
+        }
+        s += _bytes[i];
+      }
+      s += ']';
+      return s;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64EncodeOutputStream
+  //---------------------------------------------------------------------
+
+  var base64EncodeOutputStream = function() {
+
+    var _buffer = 0;
+    var _buflen = 0;
+    var _length = 0;
+    var _base64 = '';
+
+    var _this = {};
+
+    var writeEncoded = function(b) {
+      _base64 += String.fromCharCode(encode(b & 0x3f) );
+    };
+
+    var encode = function(n) {
+      if (n < 0) {
+        // error.
+      } else if (n < 26) {
+        return 0x41 + n;
+      } else if (n < 52) {
+        return 0x61 + (n - 26);
+      } else if (n < 62) {
+        return 0x30 + (n - 52);
+      } else if (n == 62) {
+        return 0x2b;
+      } else if (n == 63) {
+        return 0x2f;
+      }
+      throw 'n:' + n;
+    };
+
+    _this.writeByte = function(n) {
+
+      _buffer = (_buffer << 8) | (n & 0xff);
+      _buflen += 8;
+      _length += 1;
+
+      while (_buflen >= 6) {
+        writeEncoded(_buffer >>> (_buflen - 6) );
+        _buflen -= 6;
+      }
+    };
+
+    _this.flush = function() {
+
+      if (_buflen > 0) {
+        writeEncoded(_buffer << (6 - _buflen) );
+        _buffer = 0;
+        _buflen = 0;
+      }
+
+      if (_length % 3 != 0) {
+        // padding
+        var padlen = 3 - _length % 3;
+        for (var i = 0; i < padlen; i += 1) {
+          _base64 += '=';
+        }
+      }
+    };
+
+    _this.toString = function() {
+      return _base64;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64DecodeInputStream
+  //---------------------------------------------------------------------
+
+  var base64DecodeInputStream = function(str) {
+
+    var _str = str;
+    var _pos = 0;
+    var _buffer = 0;
+    var _buflen = 0;
+
+    var _this = {};
+
+    _this.read = function() {
+
+      while (_buflen < 8) {
+
+        if (_pos >= _str.length) {
+          if (_buflen == 0) {
+            return -1;
+          }
+          throw 'unexpected end of file./' + _buflen;
+        }
+
+        var c = _str.charAt(_pos);
+        _pos += 1;
+
+        if (c == '=') {
+          _buflen = 0;
+          return -1;
+        } else if (c.match(/^\s$/) ) {
+          // ignore if whitespace.
+          continue;
+        }
+
+        _buffer = (_buffer << 6) | decode(c.charCodeAt(0) );
+        _buflen += 6;
+      }
+
+      var n = (_buffer >>> (_buflen - 8) ) & 0xff;
+      _buflen -= 8;
+      return n;
+    };
+
+    var decode = function(c) {
+      if (0x41 <= c && c <= 0x5a) {
+        return c - 0x41;
+      } else if (0x61 <= c && c <= 0x7a) {
+        return c - 0x61 + 26;
+      } else if (0x30 <= c && c <= 0x39) {
+        return c - 0x30 + 52;
+      } else if (c == 0x2b) {
+        return 62;
+      } else if (c == 0x2f) {
+        return 63;
+      } else {
+        throw 'c:' + c;
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // gifImage (B/W)
+  //---------------------------------------------------------------------
+
+  var gifImage = function(width, height) {
+
+    var _width = width;
+    var _height = height;
+    var _data = new Array(width * height);
+
+    var _this = {};
+
+    _this.setPixel = function(x, y, pixel) {
+      _data[y * _width + x] = pixel;
+    };
+
+    _this.write = function(out) {
+
+      //---------------------------------
+      // GIF Signature
+
+      out.writeString('GIF87a');
+
+      //---------------------------------
+      // Screen Descriptor
+
+      out.writeShort(_width);
+      out.writeShort(_height);
+
+      out.writeByte(0x80); // 2bit
+      out.writeByte(0);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Global Color Map
+
+      // black
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+
+      // white
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+
+      //---------------------------------
+      // Image Descriptor
+
+      out.writeString(',');
+      out.writeShort(0);
+      out.writeShort(0);
+      out.writeShort(_width);
+      out.writeShort(_height);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Local Color Map
+
+      //---------------------------------
+      // Raster Data
+
+      var lzwMinCodeSize = 2;
+      var raster = getLZWRaster(lzwMinCodeSize);
+
+      out.writeByte(lzwMinCodeSize);
+
+      var offset = 0;
+
+      while (raster.length - offset > 255) {
+        out.writeByte(255);
+        out.writeBytes(raster, offset, 255);
+        offset += 255;
+      }
+
+      out.writeByte(raster.length - offset);
+      out.writeBytes(raster, offset, raster.length - offset);
+      out.writeByte(0x00);
+
+      //---------------------------------
+      // GIF Terminator
+      out.writeString(';');
+    };
+
+    var bitOutputStream = function(out) {
+
+      var _out = out;
+      var _bitLength = 0;
+      var _bitBuffer = 0;
+
+      var _this = {};
+
+      _this.write = function(data, length) {
+
+        if ( (data >>> length) != 0) {
+          throw 'length over';
+        }
+
+        while (_bitLength + length >= 8) {
+          _out.writeByte(0xff & ( (data << _bitLength) | _bitBuffer) );
+          length -= (8 - _bitLength);
+          data >>>= (8 - _bitLength);
+          _bitBuffer = 0;
+          _bitLength = 0;
+        }
+
+        _bitBuffer = (data << _bitLength) | _bitBuffer;
+        _bitLength = _bitLength + length;
+      };
+
+      _this.flush = function() {
+        if (_bitLength > 0) {
+          _out.writeByte(_bitBuffer);
+        }
+      };
+
+      return _this;
+    };
+
+    var getLZWRaster = function(lzwMinCodeSize) {
+
+      var clearCode = 1 << lzwMinCodeSize;
+      var endCode = (1 << lzwMinCodeSize) + 1;
+      var bitLength = lzwMinCodeSize + 1;
+
+      // Setup LZWTable
+      var table = lzwTable();
+
+      for (var i = 0; i < clearCode; i += 1) {
+        table.add(String.fromCharCode(i) );
+      }
+      table.add(String.fromCharCode(clearCode) );
+      table.add(String.fromCharCode(endCode) );
+
+      var byteOut = byteArrayOutputStream();
+      var bitOut = bitOutputStream(byteOut);
+
+      // clear code
+      bitOut.write(clearCode, bitLength);
+
+      var dataIndex = 0;
+
+      var s = String.fromCharCode(_data[dataIndex]);
+      dataIndex += 1;
+
+      while (dataIndex < _data.length) {
+
+        var c = String.fromCharCode(_data[dataIndex]);
+        dataIndex += 1;
+
+        if (table.contains(s + c) ) {
+
+          s = s + c;
+
+        } else {
+
+          bitOut.write(table.indexOf(s), bitLength);
+
+          if (table.size() < 0xfff) {
+
+            if (table.size() == (1 << bitLength) ) {
+              bitLength += 1;
+            }
+
+            table.add(s + c);
+          }
+
+          s = c;
+        }
+      }
+
+      bitOut.write(table.indexOf(s), bitLength);
+
+      // end code
+      bitOut.write(endCode, bitLength);
+
+      bitOut.flush();
+
+      return byteOut.toByteArray();
+    };
+
+    var lzwTable = function() {
+
+      var _map = {};
+      var _size = 0;
+
+      var _this = {};
+
+      _this.add = function(key) {
+        if (_this.contains(key) ) {
+          throw 'dup key:' + key;
+        }
+        _map[key] = _size;
+        _size += 1;
+      };
+
+      _this.size = function() {
+        return _size;
+      };
+
+      _this.indexOf = function(key) {
+        return _map[key];
+      };
+
+      _this.contains = function(key) {
+        return typeof _map[key] != 'undefined';
+      };
+
+      return _this;
+    };
+
+    return _this;
+  };
+
+  var createDataURL = function(width, height, getPixel) {
+    var gif = gifImage(width, height);
+    for (var y = 0; y < height; y += 1) {
+      for (var x = 0; x < width; x += 1) {
+        gif.setPixel(x, y, getPixel(x, y) );
+      }
+    }
+
+    var b = byteArrayOutputStream();
+    gif.write(b);
+
+    var base64 = base64EncodeOutputStream();
+    var bytes = b.toByteArray();
+    for (var i = 0; i < bytes.length; i += 1) {
+      base64.writeByte(bytes[i]);
+    }
+    base64.flush();
+
+    return 'data:image/gif;base64,' + base64;
+  };
+
+  //---------------------------------------------------------------------
+  // returns qrcode function.
+
+  return qrcode;
+}();
+
+// multibyte support
+!function() {
+
+  qrcode.stringToBytesFuncs['UTF-8'] = function(s) {
+    // http://stackoverflow.com/questions/18729405/how-to-convert-utf8-string-to-byte-array
+    function toUTF8Array(str) {
+      var utf8 = [];
+      for (var i=0; i < str.length; i++) {
+        var charcode = str.charCodeAt(i);
+        if (charcode < 0x80) utf8.push(charcode);
+        else if (charcode < 0x800) {
+          utf8.push(0xc0 | (charcode >> 6),
+              0x80 | (charcode & 0x3f));
+        }
+        else if (charcode < 0xd800 || charcode >= 0xe000) {
+          utf8.push(0xe0 | (charcode >> 12),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+        // surrogate pair
+        else {
+          i++;
+          // UTF-16 encodes 0x10000-0x10FFFF by
+          // subtracting 0x10000 and splitting the
+          // 20 bits of 0x0-0xFFFFF into two halves
+          charcode = 0x10000 + (((charcode & 0x3ff)<<10)
+            | (str.charCodeAt(i) & 0x3ff));
+          utf8.push(0xf0 | (charcode >>18),
+              0x80 | ((charcode>>12) & 0x3f),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+      }
+      return utf8;
+    }
+    return toUTF8Array(s);
+  };
+
+}();
+
+(function (factory) {
+  if (typeof define === 'function' && define.amd) {
+      define([], factory);
+  } else if (typeof exports === 'object') {
+      module.exports = factory();
+  }
+}(function () {
+    return qrcode;
+}));
+</script>
+<script>
+// 示範模式：在瀏覽器裡模擬 Google 試算表等服務，直接執行同一份 gas/Code.js，
+// 所以示範時跑的點餐、計價、結帳規則和正式後端相同。資料存在 localStorage。
+(() => {
+  const KEY = "cairns-demo-v1";
+  let db = null;
+
+  /* ---- 模擬 Google 服務 ---- */
+  const strip = v => typeof v === "string" && v[0] === "'" ? v.slice(1) : v;
+  const filled = r => (r || []).some(c => c !== "" && c != null);
+  class Range {
+    constructor(sh, r, c, nr = 1, nc = 1) { Object.assign(this, { sh, r, c, nr, nc }); }
+    setNumberFormat() { return this; }
+    setNumberFormats() { return this; }
+    getValues() { return Array.from({ length: this.nr }, (_, i) => Array.from({ length: this.nc }, (_, j) => (this.sh.rows[this.r - 1 + i] || [])[this.c - 1 + j] ?? "")); }
+    setValues(v) {
+      v.forEach((row, i) => { const t = this.sh.rows[this.r - 1 + i] ||= []; row.forEach((x, j) => { t[this.c - 1 + j] = strip(x); }); });
+      return this;
+    }
+    setValue(v) { return this.setValues([[v]]); }
+  }
+  class Sheet {
+    constructor(rows) { this.rows = rows; }
+    getLastRow() { let n = this.rows.length; while (n && !filled(this.rows[n - 1])) n--; return n; }
+    getMaxRows() { return Math.max(1000, this.rows.length); }
+    insertRowsAfter() {}
+    setFrozenRows() {}
+    getRange(r, c, nr, nc) { return new Range(this, r, c, nr, nc); }
+    getDataRange() { return new Range(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, ...this.rows.map(r => (r || []).length))); }
+  }
+  const book = {
+    getSheetByName: n => db.sheets[n] ? new Sheet(db.sheets[n]) : null,
+    insertSheet: n => new Sheet(db.sheets[n] = [])
+  };
+  const uuid = () => "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
+  Object.assign(window, {
+    SpreadsheetApp: { getActiveSpreadsheet: () => book, flush() {} },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => db.props[k] ?? null, setProperty: (k, v) => { db.props[k] = v; } }) },
+    CacheService: { getScriptCache: () => ({
+      get: k => { const c = db.cache[k]; return c && c[1] > Date.now() ? c[0] : null; },
+      put: (k, v, s) => { db.cache[k] = [v, Date.now() + s * 1000]; },
+      remove: k => { delete db.cache[k]; } }) },
+    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+    Utilities: { getUuid: uuid },
+    ContentService: { MimeType: { JSON: "json" }, createTextOutput: t => ({ text: t, setMimeType() { return this; } }) }
+  });
+
+  /* ---- 示範資料 ---- */
+  function seed() {
+    db = { sheets: {}, props: { ADMIN_PASSWORD: "1234" }, cache: {} };
+    const log = console.log; console.log = () => {}; setup(); console.log = log;
+    readRows_("tables").forEach(t => updateRow_("tables", t._row, { token: "demotable" })); // 固定代碼，手機掃 QR 也能進入
+
+    const t12 = readRows_("tables").find(t => Number(t.table) === 12);
+    updateRow_("tables", t12._row, { call: "bill", callAt: Date.now() });
+  }
+
+  function load() {
+    try { const s = localStorage.getItem(KEY); if (s) { db = JSON.parse(s); return; } } catch { if (db) return; }
+    seed(); save();
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* 無痕模式：只留在記憶體 */ } }
+
+  window.CAIRNS_DEMO = {
+    call(req) { load(); const res = JSON.parse(doPost({ postData: { contents: JSON.stringify(req) } }).text); save(); return res; },
+    reset() { seed(); save(); }
+  };
+})();
+</script>
+<script>
+/**
+ * 凱恩斯掃碼點餐：Google Apps Script 後端
+ * 資料庫是 Google 試算表。第一次開啟時會自動建立試算表、菜單、桌位與範例資料。
+ *
+ * 部署：部署 > 新增部署作業 > 網頁應用程式；執行身分選「我」，存取權選「所有人」。
+ * 之後修改程式，要到「管理部署作業」編輯並選「新版本」，才會生效。
+ */
+
+var SHEETS = {
+  orders: { name: '訂單', cols: ['id', 'clientId', 'createdAt', 'day', 'hour', 'table', 'status', 'open', 'subtotal', 'summary', 'items', 'updatedAt'],
+    text: ['id', 'clientId', 'day', 'status', 'summary', 'items'] },
+  bills: { name: '帳單', cols: ['id', 'paidAt', 'day', 'hour', 'table', 'method', 'subtotal', 'service', 'total', 'orderIds', 'items'],
+    text: ['id', 'day', 'method', 'orderIds', 'items'] },
+  tables: { name: '桌位', cols: ['table', 'token', 'call', 'callAt'], text: ['token', 'call'] },
+  menu: { name: '菜單', cols: ['key', 'id', 'name', 'variant', 'price', 'set', 'category', 'available', 'code'],
+    text: ['key', 'id', 'name', 'variant', 'set', 'category', 'available', 'code'] },
+  config: { name: '設定', cols: ['key', 'value', 'note'], text: ['key', 'value', 'note'] }
+};
+
+var RATE_SERVICE = 0.10;   // 服務費
+var PRICE_UPGRADE = 50;    // 湯品升級酥皮
+var UPGRADE_TEXT = '升級酥皮';
+var MAX_UPGRADE = { full: 1, full2: 2, lunch: 1, veg: 1, kid: 1, none: 0 };
+var SESSION_SECONDS = 21600; // 登入 6 小時後失效
+var MAX_LOGIN_FAILS = 10;    // 10 分鐘內最多錯 10 次
+
+// key, id, 品名, 份量, 價格, 套餐類型, 分類
+var MENU_SEED = [
+  ['chateau#0', 'chateau', '夏多布里昂牛排', '200g', 1680, 'full', 'limited'],
+  ['mega#0', 'mega', '夠滿足海陸雙人套餐', '雙人', 2980, 'full2', 'duo'],
+  ['wagyu2#0', 'wagyu2', '和牛雙享', '', 1880, 'full', 'combo'],
+  ['feijiang#0', 'feijiang', '菲降不可', '', 1480, 'full', 'combo'],
+  ['feitong#0', 'feitong', '菲同小可', '', 1480, 'full', 'combo'],
+  ['surfA#0', 'surfA', 'A 饕客海陸', '', 1780, 'full', 'surf'],
+  ['surfB#0', 'surfB', 'B 饕客海陸', '', 1780, 'full', 'surf'],
+  ['fillet#0', 'fillet', '紐西蘭PS頂級招牌牛菲力', '200g', 1480, 'full', 'hot'],
+  ['fillet#1', 'fillet', '紐西蘭PS頂級招牌牛菲力', '300g', 1880, 'full', 'hot'],
+  ['flatiron#0', 'flatiron', '美國平鐵牛排', '200g', 980, 'full', 'hot'],
+  ['flatiron#1', 'flatiron', '美國平鐵牛排', '300g', 1280, 'full', 'hot'],
+  ['auwagyu#0', 'auwagyu', '澳洲和牛', '200g', 1600, 'full', 'hot'],
+  ['chuckflap#0', 'chuckflap', '美國PR頂級牛霜降', '250g', 1650, 'full', 'gourmet'],
+  ['shortrib#0', 'shortrib', '澳洲穀飼150天無骨牛小排', '200g', 1350, 'full', 'gourmet'],
+  ['shortrib#1', 'shortrib', '澳洲穀飼150天無骨牛小排', '300g', 1750, 'full', 'gourmet'],
+  ['chuckeye#0', 'chuckeye', '澳洲M8-9梅花沙朗牛排', '200g', 1260, 'full', 'gourmet'],
+  ['chuckeye#1', 'chuckeye', '澳洲M8-9梅花沙朗牛排', '300g', 1520, 'full', 'gourmet'],
+  ['ribeye#0', 'ribeye', '美國安格斯認證牛肋眼', '300g', 1690, 'full', 'gourmet'],
+  ['lamb#0', 'lamb', '紐西蘭法式羊排', '300g', 1090, 'full', 'nonbeef'],
+  ['porkcheek#0', 'porkcheek', '西班牙松阪豬', '250g', 920, 'full', 'nonbeef'],
+  ['pluma#0', 'pluma', '西班牙豬老饕', '200g', 1080, 'full', 'nonbeef'],
+  ['chicken#0', 'chicken', '美國玉米雞', '300g', 690, 'full', 'nonbeef'],
+  ['seafood#0', 'seafood', '海鮮總匯組合', '', 1190, 'full', 'nonbeef'],
+  ['veg#0', 'veg', '義式蔬食套餐', '', 620, 'veg', 'vegkid'],
+  ['kid#0', 'kid', '兒童餐', '', 560, 'kid', 'vegkid'],
+  ['l-fillet#0', 'l-fillet', '紐西蘭PS頂級招牌牛菲力', '150g', 880, 'lunch', 'lunch'],
+  ['l-shortrib#0', 'l-shortrib', '澳洲穀飼150天無骨牛小排', '150g', 840, 'lunch', 'lunch'],
+  ['l-chuckeye#0', 'l-chuckeye', '澳洲M8-9梅花沙朗牛排', '150g', 780, 'lunch', 'lunch'],
+  ['l-flatiron#0', 'l-flatiron', '美國平鐵牛排', '150g', 650, 'lunch', 'lunch'],
+  ['l-chicken#0', 'l-chicken', '美國玉米雞', '150g', 480, 'lunch', 'lunch'],
+  ['l-pork#0', 'l-pork', '西班牙松阪豬', '150g', 580, 'lunch', 'lunch'],
+  ['l-salmon#0', 'l-salmon', '智利大西洋鮭魚', '150g', 580, 'lunch', 'lunch'],
+  ['s-tongue#0', 's-tongue', '紐西蘭牛舌', '6片', 239, 'none', 'side'],
+  ['s-scallop#0', 's-scallop', '北洋大干貝', '2顆', 199, 'none', 'side'],
+  ['s-prawn#0', 's-prawn', '阿根廷海紅蝦', '2尾', 149, 'none', 'side'],
+  ['s-squid#0', 's-squid', '船捕鮮小卷', '1尾', 109, 'none', 'side'],
+  ['s-giant#0', 's-giant', '野生南洋手掌巨海蝦', '1尾', 299, 'none', 'side'],
+  ['s-spa#0', 's-spa', '海鮮拼盤 A', '', 239, 'none', 'side'],
+  ['s-spb#0', 's-spb', '海鮮拼盤 B', '', 239, 'none', 'side'],
+  ['x-vegdrink#0', 'x-vegdrink', '副餐單點：配菜與飲品', '每份', 100, 'none', 'side'],
+  ['x-set#0', 'x-set', '副餐單點：沙拉、湯品（附歐式麵包）與甜點', '每份', 180, 'none', 'side'],
+  ['x-puff#0', 'x-puff', '雙層螺旋脆皮湯（附歐式麵包）', '每份', 220, 'none', 'side'],
+  ['x-bread#0', 'x-bread', '歐式麵包與續點外帶', '每顆', 25, 'none', 'side'],
+  ['w-house#0', 'w-house', '侍酒師推薦搭餐紅酒', '杯', 150, 'none', 'drink'],
+  ['w-reddeer#0', 'w-reddeer', '澳洲 紅鹿 20', '瓶', 880, 'none', 'drink'],
+  ['w-dona#0', 'w-dona', '智利 佛倫西亞 卡貝納特級', '瓶', 580, 'none', 'drink'],
+  ['w-wolf#0', 'w-wolf', '澳洲 禾富 碧亞拉 希哈', '瓶', 760, 'none', 'drink'],
+  ['w-marl#0', 'w-marl', '紐西蘭 馬爾堡葡萄藤 白蘇維儂', '瓶', 790, 'none', 'drink'],
+  ['b-gold#0', 'b-gold', '台灣金牌啤酒', '330ml', 120, 'none', 'drink'],
+  ['b-hein#0', 'b-hein', '海尼根啤酒', '330ml', 120, 'none', 'drink'],
+  ['d-coke#0', 'd-coke', '可口可樂', '250ml', 30, 'none', 'drink'],
+  ['d-sprite#0', 'd-sprite', '雪碧', '250ml', 30, 'none', 'drink']
+];
+
+/* ===== 安裝 ===== */
+
+/** 建立工作表、菜單、桌位代碼與後台密碼。重複執行不會清掉既有資料。 */
+function setup() {
+  var ss = book_();
+  Object.keys(SHEETS).forEach(function (k) {
+    var def = SHEETS[k];
+    if (ss.getSheetByName(def.name)) return;
+    var sh = ss.insertSheet(def.name);
+    def.text.forEach(function (c) { // 文字欄先設成純文字，避免日期、代碼被自動轉換
+      sh.getRange(1, def.cols.indexOf(c) + 1, sh.getMaxRows(), 1).setNumberFormat('@');
+    });
+    sh.getRange(1, 1, 1, def.cols.length).setValues([def.cols]);
+    sh.setFrozenRows(1);
+  });
+  if (!readRows_('menu').length) {
+    appendRows_('menu', MENU_SEED.map(function (m) {
+      return { key: m[0], id: m[1], name: m[2], variant: m[3], price: m[4], set: m[5], category: m[6], available: '是', code: '' };
+    }));
+  }
+  if (!readRows_('config').length) {
+    appendRows_('config', [
+      { key: 'tableCount', value: '20', note: '桌數' },
+      { key: 'lunch', value: 'auto', note: '午間輕食：auto 依時間、on 強制開放、off 不供應' },
+      { key: 'lunchEnd', value: '15:00', note: '平日午間輕食結束時間（11:30 開始）' },
+      { key: 'demoOpen', value: '是', note: '是：首頁可直接選桌、登入頁顯示密碼，方便老師操作；否：只能掃 QR Code，密碼不顯示' }
+    ]);
+  }
+  ensureTables_(getConfig_().tableCount);
+
+  var props = PropertiesService.getScriptProperties();
+  if (!props.getProperty('ADMIN_PASSWORD')) props.setProperty('ADMIN_PASSWORD', randomText_(8));
+  if (props.getProperty('READY') !== '1') { seedSamples_(); props.setProperty('READY', '1'); }
+  SpreadsheetApp.flush();
+  console.log('安裝完成。後台密碼：' + props.getProperty('ADMIN_PASSWORD') +
+    '（可到「專案設定 > 指令碼屬性」修改 ADMIN_PASSWORD）');
+}
+
+/* ===== 網頁應用程式入口 ===== */
+
+/** 開啟網址時顯示網站。PAGE 由 tools/build.js 產生；沒有 PAGE 時只當作 API 使用。 */
+function doGet(e) {
+  ensureReady_();
+  if (typeof PAGE === 'undefined') return json_({ ok: true, data: { service: 'cairns-order', time: Date.now() } });
+  var start = String(e && e.parameter && e.parameter.go || '');
+  var boot = { url: ScriptApp.getService().getUrl(), start: /^(t\d{1,3}-[a-z]{4,20}|staff)$/.test(start) ? start : '' };
+  var html = PAGE.replace('/*BOOT*/', function () { return 'window.CAIRNS_BOOT=' + JSON.stringify(boot).replace(/</g, '\\u003c') + ';'; });
+  return HtmlService.createHtmlOutput(html).setTitle('凱恩斯掃碼點餐').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/** 網站用 google.script.run 呼叫這裡 */
+function api(text) { return JSON.stringify(handle_(text)); }
+
+/** 網站放在 GitHub Pages 時用 POST 呼叫這裡 */
+function doPost(e) { return json_(handle_(e.postData.contents)); }
+
+function handle_(text) {
+  try {
+    var req = JSON.parse(text);
+    var name = String(req.action || '');
+    if (!Object.prototype.hasOwnProperty.call(ACTIONS, name)) throw userError_('不支援的操作');
+    var act = ACTIONS[name];
+    if (act.staff) requireSession_(req.session);
+    return { ok: true, data: act.write ? withLock_(function () { return act.run(req); }) : act.run(req) };
+  } catch (err) {
+    if (err && err.isUser) return { ok: false, error: err.message, code: err.code || 'bad_request' };
+    console.error(err && err.stack || err);
+    return { ok: false, error: '系統忙碌，請再試一次', code: 'server_error' };
+  }
+}
+
+var ACTIONS = {
+  // 客人
+  home: { run: actHome_ },
+  menu: { run: actMenu_ },
+  table: { run: actTable_ },
+  order: { run: actOrder_, write: true },
+  call: { run: actCall_, write: true },
+  // 店員
+  login: { run: actLogin_ },
+  logout: { run: actLogout_, staff: true },
+  board: { run: actBoard_, staff: true },
+  status: { run: actStatus_, staff: true, write: true },
+  cancel: { run: actCancel_, staff: true, write: true },
+  clearCall: { run: actClearCall_, staff: true, write: true },
+  checkout: { run: actCheckout_, staff: true, write: true },
+  move: { run: actMove_, staff: true, write: true },
+  bills: { run: actBills_, staff: true },
+  saveConfig: { run: actSaveConfig_, staff: true, write: true }
+};
+
+/* ===== 客人端 ===== */
+
+/** 首頁：開放示範時才給桌位連結與密碼 */
+function actHome_() {
+  if (!getConfig_().demoOpen) return { open: false };
+  var n = getConfig_().tableCount;
+  return {
+    open: true, password: PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD'),
+    tables: readRows_('tables').filter(function (t) { return Number(t.table) <= n; }).map(function (t) { return { table: Number(t.table), token: t.token }; })
+  };
+}
+
+function actMenu_() {
+  var items = {};
+  readRows_('menu').forEach(function (m) {
+    items[m.key] = { price: Number(m.price), available: String(m.available) !== '否' };
+  });
+  return { items: items, config: getConfig_() };
+}
+
+function actTable_(req) {
+  var t = requireTable_(req);
+  return { call: t.call || null, orders: openOrders_().filter(function (o) { return o.table === t.table; }).map(publicOrder_) };
+}
+
+function actOrder_(req) {
+  var t = requireTable_(req);
+  var clientId = String(req.clientId || '');
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(clientId)) throw userError_('訂單編號不正確，請重新整理頁面');
+  if (!Array.isArray(req.items) || !req.items.length) throw userError_('還沒有選餐點');
+  if (req.items.length > 30) throw userError_('一次最多送出 30 項，請分次點餐');
+
+  // 網路重送時回傳原本那張單，不重複建單
+  var dup = readRows_('orders').filter(function (o) { return o.clientId === clientId; })[0];
+  if (dup) return { id: dup.id, subtotal: Number(dup.subtotal), duplicate: true };
+
+  var menu = {};
+  readRows_('menu').forEach(function (m) { menu[m.key] = m; });
+  var now = Date.now(), cfg = getConfig_();
+
+  var items = req.items.map(function (it) {
+    var m = menu[String(it && it.key)];
+    if (!m) throw userError_('有餐點已不在菜單上，請重新整理頁面');
+    if (String(m.available) === '否') throw userError_('「' + m.name + '」目前售完，請改選其他餐點', 'sold_out');
+    if (m.category === 'lunch' && !lunchOpen_(cfg, now)) throw userError_('午間輕食目前非供應時段');
+    var qty = Number(it.qty);
+    if (!(qty >= 1 && qty <= 20 && Math.floor(qty) === qty)) throw userError_('數量必須是 1 到 20');
+    var opts = (Array.isArray(it.opts) ? it.opts : []).slice(0, 12).map(function (o) { return clean_(o, 60); });
+    var ups = opts.filter(function (o) { return o.indexOf(UPGRADE_TEXT) >= 0; }).length;
+    if (ups > (MAX_UPGRADE[m.set] || 0)) throw userError_('「' + m.name + '」的升級選項不正確');
+    // 金額一律由試算表價格計算，不採用前端傳來的數字
+    return { key: m.key, name: m.name, variant: m.variant, code: m.code || '', unit: Number(m.price) + ups * PRICE_UPGRADE, qty: qty, opts: opts, note: clean_(it.note, 80) };
+  });
+
+  var subtotal = items.reduce(function (a, i) { return a + i.unit * i.qty; }, 0);
+  var d = taipei_(now);
+  var order = {
+    id: 'o-' + Utilities.getUuid(), clientId: clientId, createdAt: now, day: d.day, hour: d.hour, table: t.table,
+    status: 'new', open: true, subtotal: subtotal,
+    summary: items.map(function (i) { return i.name + (i.variant ? ' ' + i.variant : '') + ' x' + i.qty; }).join('、'),
+    items: JSON.stringify(items), updatedAt: now
+  };
+  appendRows_('orders', [order]);
+  return { id: order.id, subtotal: subtotal };
+}
+
+function actCall_(req) {
+  var t = requireTable_(req);
+  if (req.kind !== 'service' && req.kind !== 'bill') throw userError_('呼叫類型不正確');
+  updateRow_('tables', t._row, { call: req.kind, callAt: Date.now() });
+  return {};
+}
+
+/* ===== 店員端 ===== */
+
+function actLogin_(req) {
+  var cache = CacheService.getScriptCache();
+  var fails = Number(cache.get('login_fails') || 0);
+  if (fails >= MAX_LOGIN_FAILS) throw userError_('錯誤次數過多，請 10 分鐘後再試', 'locked');
+  var pw = PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD');
+  if (!pw) throw userError_('後台還沒安裝，請先執行 setup');
+  if (String(req.password || '') !== pw) {
+    cache.put('login_fails', String(fails + 1), 600);
+    throw userError_('密碼不正確', 'bad_password');
+  }
+  cache.remove('login_fails');
+  var session = Utilities.getUuid() + Utilities.getUuid();
+  cache.put('session_' + session, '1', SESSION_SECONDS);
+  return { session: session };
+}
+
+function actLogout_(req) {
+  CacheService.getScriptCache().remove('session_' + req.session);
+  return {};
+}
+
+function actBoard_() {
+  var cfg = getConfig_();
+  return {
+    config: cfg,
+    orders: openOrders_(),
+    tables: readRows_('tables').filter(function (t) { return Number(t.table) <= cfg.tableCount; }).map(function (t) {
+      return { table: Number(t.table), token: t.token, call: t.call || null };
+    })
+  };
+}
+
+function actStatus_(req) {
+  var o = findOpenOrder_(req.id);
+  var next = { 'new': 'cooking', cooking: 'served' };
+  if (o.status === req.to) return {}; // 兩台裝置同時按，視為成功
+  if (next[o.status] !== req.to) throw userError_('這張單的狀態已經改變，請看最新畫面', 'conflict');
+  updateRow_('orders', o._row, { status: req.to, updatedAt: Date.now() });
+  return {};
+}
+
+function actCancel_(req) {
+  var o = findOpenOrder_(req.id);
+  if (o.status !== 'new') throw userError_('已開始製作，不能取消', 'conflict');
+  updateRow_('orders', o._row, { status: 'cancelled', open: false, updatedAt: Date.now() });
+  return {};
+}
+
+function actClearCall_(req) {
+  var t = findTable_(req.table);
+  updateRow_('tables', t._row, { call: '', callAt: '' });
+  return {};
+}
+
+function actCheckout_(req) {
+  if (['現金', '信用卡', '行動支付'].indexOf(req.method) < 0) throw userError_('請選付款方式');
+  var t = findTable_(req.table);
+  var list = openOrders_().filter(function (o) { return o.table === t.table; });
+  if (!list.length) throw userError_('這桌沒有未結帳的訂單', 'conflict');
+  var subtotal = list.reduce(function (a, o) { return a + o.subtotal; }, 0);
+  var service = Math.round(subtotal * RATE_SERVICE), total = subtotal + service;
+  // 店員看到的金額和現在不同，代表客人剛加點
+  if (Number(req.expected) !== total) throw userError_('這桌剛有加點，請確認最新金額再結帳', 'conflict');
+
+  var agg = {};
+  list.forEach(function (o) {
+    o.items.forEach(function (i) {
+      var k = i.name + '|' + i.variant;
+      agg[k] = agg[k] || { name: i.name, variant: i.variant, qty: 0, amount: 0 };
+      agg[k].qty += i.qty; agg[k].amount += i.unit * i.qty;
+    });
+  });
+  var now = Date.now(), d = taipei_(now);
+  appendRows_('bills', [{
+    id: 'b-' + Utilities.getUuid(), paidAt: now, day: d.day, hour: d.hour, table: t.table, method: req.method,
+    subtotal: subtotal, service: service, total: total,
+    orderIds: list.map(function (o) { return o.id; }).join(','),
+    items: JSON.stringify(Object.keys(agg).map(function (k) { return agg[k]; }))
+  }]);
+  list.forEach(function (o) { updateRow_('orders', o._row, { status: 'paid', open: false, updatedAt: now }); });
+  updateRow_('tables', t._row, { call: '', callAt: '' });
+  return { total: total };
+}
+
+function actMove_(req) {
+  var from = findTable_(req.from), to = findTable_(req.to);
+  if (from.table === to.table) throw userError_('請選另一桌');
+  var list = openOrders_().filter(function (o) { return o.table === from.table; });
+  if (!list.length) throw userError_('這桌沒有未結帳的訂單', 'conflict');
+  list.forEach(function (o) { updateRow_('orders', o._row, { table: to.table, updatedAt: Date.now() }); });
+  updateRow_('tables', from._row, { call: '', callAt: '' });
+  return {};
+}
+
+function actBills_(req) {
+  var day = String(req.day || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw userError_('日期格式不正確');
+  return {
+    bills: readRows_('bills').filter(function (b) { return dayText_(b.day) === day; }).map(function (b) {
+      return { id: b.id, paidAt: Number(b.paidAt), hour: Number(b.hour), table: Number(b.table), method: b.method,
+        subtotal: Number(b.subtotal), service: Number(b.service), total: Number(b.total), items: parse_(b.items) };
+    })
+  };
+}
+
+function actSaveConfig_(req) {
+  var n = Math.floor(Number(req.tableCount));
+  if (!(n >= 1 && n <= 80)) throw userError_('桌數必須是 1 到 80');
+  if (['auto', 'on', 'off'].indexOf(req.lunch) < 0) throw userError_('午間輕食設定不正確');
+  if (!/^(1[2-9]|2[0-3]):[0-5]\d$/.test(String(req.lunchEnd))) throw userError_('午間輕食結束時間不正確');
+  var values = { tableCount: String(n), lunch: req.lunch, lunchEnd: req.lunchEnd };
+  readRows_('config').forEach(function (r) {
+    if (values[r.key] !== undefined) updateRow_('config', r._row, { value: values[r.key] });
+  });
+  ensureTables_(n);
+  return { config: getConfig_() };
+}
+
+/* ===== 共用 ===== */
+
+function requireSession_(s) {
+  if (!s || !CacheService.getScriptCache().get('session_' + s)) throw userError_('登入已失效，請重新登入', 'unauthorized');
+}
+
+function findTable_(n) {
+  var t = readRows_('tables').filter(function (r) { return Number(r.table) === Number(n); })[0];
+  if (!t || Number(n) > getConfig_().tableCount) throw userError_('找不到這一桌', 'bad_table');
+  t.table = Number(t.table);
+  return t;
+}
+
+function requireTable_(req) {
+  var t = findTable_(req.table);
+  if (!req.token || String(req.token) !== String(t.token)) throw userError_('桌號代碼不正確，請重新掃描桌上的 QR Code', 'bad_table');
+  return t;
+}
+
+function openOrders_() {
+  return readRows_('orders').filter(function (o) { return isTrue_(o.open); }).map(function (o) {
+    return { _row: o._row, id: o.id, table: Number(o.table), status: o.status, subtotal: Number(o.subtotal),
+      createdAt: Number(o.createdAt), day: dayText_(o.day), items: parse_(o.items) };
+  });
+}
+
+function findOpenOrder_(id) {
+  var o = openOrders_().filter(function (x) { return x.id === String(id); })[0];
+  if (!o) throw userError_('這張單已結帳或取消', 'conflict');
+  return o;
+}
+
+/** 客人端不顯示內部出餐代號 */
+function publicOrder_(o) {
+  return { id: o.id, status: o.status, subtotal: o.subtotal, createdAt: o.createdAt,
+    items: o.items.map(function (i) { return { name: i.name, variant: i.variant, unit: i.unit, qty: i.qty, opts: i.opts, note: i.note }; }) };
+}
+
+function getConfig_() {
+  var c = { tableCount: 20, lunch: 'auto', lunchEnd: '15:00', demoOpen: false };
+  readRows_('config').forEach(function (r) {
+    if (r.key === 'tableCount') c.tableCount = Number(r.value) || 20;
+    if (r.key === 'demoOpen') c.demoOpen = String(r.value) === '是';
+    if (r.key === 'lunch') c.lunch = String(r.value);
+    if (r.key === 'lunchEnd' && /^\d{1,2}:\d{2}$/.test(String(r.value))) c.lunchEnd = String(r.value);
+  });
+  return c;
+}
+
+function ensureTables_(n) {
+  var have = {};
+  readRows_('tables').forEach(function (t) { have[Number(t.table)] = true; });
+  var add = [];
+  for (var i = 1; i <= n; i++) if (!have[i]) add.push({ table: i, token: randomText_(10), call: '', callAt: '' });
+  appendRows_('tables', add);
+}
+
+function lunchOpen_(cfg, ms) {
+  if (cfg.lunch === 'on') return true;
+  if (cfg.lunch === 'off') return false;
+  var d = taipei_(ms), end = cfg.lunchEnd.split(':'), m = d.hour * 60 + d.minute;
+  return d.dow >= 1 && d.dow <= 5 && m >= 690 && m < Number(end[0]) * 60 + Number(end[1]);
+}
+
+/** 台灣固定 UTC+8，沒有日光節約時間 */
+function taipei_(ms) {
+  var d = new Date(ms + 8 * 3600 * 1000);
+  return { day: d.toISOString().slice(0, 10), hour: d.getUTCHours(), minute: d.getUTCMinutes(), dow: d.getUTCDay() };
+}
+
+function dayText_(v) { return v instanceof Date ? taipei_(v.getTime()).day : String(v); }
+function isTrue_(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }
+function parse_(s) { try { return JSON.parse(s); } catch (e) { return []; } }
+function clean_(s, max) { return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max); }
+
+function randomText_(len) {
+  var abc = 'abcdefghjkmnpqrstuvwxyz', out = ''; // 只用字母，避免試算表把代碼當成數字
+  while (out.length < len) {
+    var hex = Utilities.getUuid().replace(/-/g, '');
+    // 跳過 UUID 的固定位元（第 12、16 個字元）
+    for (var i = 0; i < 12 && out.length < len; i += 2) {
+      var v = parseInt(hex.substr(i, 2), 16);
+      if (v < abc.length * 11) out += abc.charAt(v % abc.length);
+    }
+  }
+  return out;
+}
+
+function userError_(message, code) { var e = new Error(message); e.isUser = true; e.code = code; return e; }
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function withLock_(fn) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) throw userError_('目前同時操作的人較多，請再試一次', 'busy');
+  try { var r = fn(); SpreadsheetApp.flush(); return r; } finally { lock.releaseLock(); }
+}
+
+/** 第一次開啟時自動安裝 */
+function ensureReady_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('READY') === '1') return;
+  withLock_(function () { if (props.getProperty('READY') !== '1') setup(); });
+}
+
+/** 範例訂單與過去 7 天的帳單，讓後台和報表一打開就有內容 */
+function seedSamples_() {
+  var x = 20261224, rnd = function (n) { x = (x * 48271) % 2147483647; return x % n; };
+  var find = function (key) { return MENU_SEED.filter(function (r) { return r[0] === key; })[0]; };
+  var mains = ['fillet#0', 'flatiron#0', 'chuckeye#0', 'chicken#0', 'feitong#0', 'surfB#0', 'porkcheek#0', 'flatiron#1', 'shortrib#0'];
+  var sides = ['s-prawn#0', 's-scallop#0', 'b-gold#0', 'd-coke#0', 's-tongue#0'];
+  var now = Date.now(), bills = [];
+  for (var d = 6; d >= 0; d--) {
+    var day = taipei_(now - d * 864e5).day, midnight = Date.parse(day + 'T00:00:00+08:00');
+    [11, 12, 12, 13, 17, 18, 18, 19, 19, 20].slice(rnd(3)).forEach(function (h) {
+      var paidAt = midnight + (h * 60 + rnd(60)) * 6e4, agg = {};
+      [mains, mains, sides].forEach(function (list) {
+        var m = find(list[rnd(list.length)]), qty = list === sides ? 1 + rnd(2) : 1;
+        agg[m[0]] = agg[m[0]] || { name: m[2], variant: m[3], qty: 0, amount: 0 };
+        agg[m[0]].qty += qty; agg[m[0]].amount += m[4] * qty;
+      });
+      var table = 1 + rnd(20), method = ['現金', '信用卡', '行動支付'][rnd(3)];
+      if (paidAt > now) return;
+      var items = Object.keys(agg).map(function (k) { return agg[k]; });
+      var subtotal = items.reduce(function (a, i) { return a + i.amount; }, 0), service = Math.round(subtotal * RATE_SERVICE);
+      bills.push({ id: 'sample-' + Utilities.getUuid(), paidAt: paidAt, day: day, hour: h, table: table, method: method,
+        subtotal: subtotal, service: service, total: subtotal + service, orderIds: '', items: JSON.stringify(items) });
+    });
+  }
+  appendRows_('bills', bills);
+
+  var item = function (key, opts, note, qty) { var m = find(key); return { key: key, name: m[2], variant: m[3], code: '', unit: m[4], qty: qty || 1, opts: opts, note: note || '' }; };
+  var order = function (table, status, minutes, items) {
+    var at = now - minutes * 6e4, t = taipei_(at);
+    return { id: 'sample-' + Utilities.getUuid(), clientId: Utilities.getUuid(), createdAt: at, day: t.day, hour: t.hour, table: table, status: status, open: true,
+      subtotal: items.reduce(function (a, i) { return a + i.unit * i.qty; }, 0),
+      summary: items.map(function (i) { return i.name + ' x' + i.qty; }).join('、'), items: JSON.stringify(items), updatedAt: at };
+  };
+  appendRows_('orders', [
+    order(12, 'served', 48, [item('feitong#0', ['沙拉：花香野菇沙拉', '湯品：無花果雞湯', '飲料：黃金蕎麥茶（熱）', '甜點：法式焦糖布丁'])]),
+    order(7, 'cooking', 14, [item('fillet#0', ['沙拉：舒肥雞肉凱撒沙拉', '湯品：牛肝蕈奶油濃湯', '飲料：美式黑咖啡（冰）', '甜點：烤糖奶蓋巴斯克乳酪蛋糕']), item('s-prawn#0', [], '', 2)]),
+    order(3, 'new', 2, [item('flatiron#1', ['沙拉：金沙海味沙拉', '湯品：番茄海鮮湯', '飲料：柚香四季春（冰）', '甜點：法式焦糖布丁'], '飲料餐後上')])
+  ]);
+}
+
+/* ===== 試算表讀寫 ===== */
+
+var BOOK = null;
+/** 從試算表開的專案用那份試算表；單獨建立的專案會自動新增一份 */
+function book_() {
+  if (BOOK) return BOOK;
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('SPREADSHEET_ID');
+  BOOK = SpreadsheetApp.getActiveSpreadsheet() || (id ? SpreadsheetApp.openById(id) : null);
+  if (!BOOK) {
+    BOOK = SpreadsheetApp.create('凱恩斯點餐資料庫');
+    props.setProperty('SPREADSHEET_ID', BOOK.getId());
+  }
+  return BOOK;
+}
+
+function sheet_(k) {
+  var sh = book_().getSheetByName(SHEETS[k].name);
+  if (!sh) throw userError_('找不到「' + SHEETS[k].name + '」工作表，請在 Apps Script 執行 setup');
+  return sh;
+}
+
+function readRows_(k) {
+  var v = sheet_(k).getDataRange().getValues(), head = v[0], out = [];
+  for (var i = 1; i < v.length; i++) {
+    if (v[i][0] === '') continue;
+    var o = { _row: i + 1 };
+    for (var j = 0; j < head.length; j++) o[head[j]] = v[i][j];
+    out.push(o);
+  }
+  return out;
+}
+
+/** 開頭是 = + - @ 的文字加上單引號，避免被當成公式執行 */
+function cell_(v) { return typeof v === 'string' && /^[=+\-@']/.test(v) ? "'" + v : v; }
+
+function appendRows_(k, rows) {
+  if (!rows.length) return;
+  var sh = sheet_(k), cols = SHEETS[k].cols;
+  var start = sh.getLastRow() + 1, short = start + rows.length - 1 - sh.getMaxRows();
+  if (short > 0) sh.insertRowsAfter(sh.getMaxRows(), short + 200);
+  var range = sh.getRange(start, 1, rows.length, cols.length);
+  range.setNumberFormats(rows.map(function () { return cols.map(function (c) { return SHEETS[k].text.indexOf(c) >= 0 ? '@' : '0'; }); }));
+  range.setValues(rows.map(function (r) { return cols.map(function (c) { return cell_(r[c] === undefined ? '' : r[c]); }); }));
+}
+
+function updateRow_(k, row, patch) {
+  var sh = sheet_(k), cols = SHEETS[k].cols;
+  Object.keys(patch).forEach(function (c) { sh.getRange(row, cols.indexOf(c) + 1).setValue(cell_(patch[c])); });
+}
+</script>
+<script>
+(() => {
+"use strict";
+const { CATS, NOTES, ITEMS, SETS, UPGRADE_PRICE, SERVICE_RATE } = window.CAIRNS_MENU;
+const BOOT = window.CAIRNS_BOOT || null; // 網站由 Apps Script 直接提供時才有
+const GAS_URL = (window.CAIRNS_CONFIG || {}).GAS_URL || "";
+const DEMO = !BOOT && (!GAS_URL || new URLSearchParams(location.search).has("demo"));
+const linkFor = to => BOOT ? BOOT.url + "?go=" + to : location.origin + location.pathname + (DEMO ? "?demo=1" : "") + "#" + to;
+let place = BOOT ? BOOT.start : ""; // Apps Script 的網頁在內嵌框裡，不能用網址的 # 切換頁面
+const POLL = { table: 8000, staff: 5000, retry: 10000 };
+
+/* ---------- 小工具 ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = n => "$" + Math.round(Number(n) || 0).toLocaleString("en-US");
+const fee = sub => Math.round(sub * SERVICE_RATE);
+const sum = (a, f) => a.reduce((t, x) => t + f(x), 0);
+const byId = Object.fromEntries(ITEMS.map(m => [m.id, m]));
+const STATUS = { new: "新訂單", cooking: "製作中", served: "已出餐" };
+const uuid = () => crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+function tp(ms) { // 台灣時間
+  const d = new Date(ms + 288e5), h = d.getUTCHours(), m = d.getUTCMinutes();
+  return { day: d.toISOString().slice(0, 10), hm: String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0"), min: h * 60 + m, dow: d.getUTCDay() };
+}
+const ago = ms => { const m = Math.max(0, Math.floor((Date.now() - ms) / 6e4)); return m < 1 ? "剛剛" : m < 60 ? m + " 分鐘前" : Math.floor(m / 60) + " 小時 " + m % 60 + " 分前"; };
+const store = {
+  get(k) { try { return JSON.parse(sessionStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, JSON.stringify(v)); } catch { /* 無痕模式 */ } }
+};
+const script = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("載入失敗")); document.head.append(s); });
+let toastT;
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 3200); }
+
+/* ---------- 狀態 ---------- */
+const S = {
+  route: "home", table: null, token: null, session: store.get("cairns-session"),
+  menu: {}, cfg: { tableCount: 20, lunch: "auto", lunchEnd: "15:00" },
+  loaded: false, offline: false, badTable: false, busy: false,
+  orders: [], call: null, tables: [], cart: [], pending: null,
+  tab: "orders", confirmCancel: null, seen: null, sound: true,
+  day: tp(Date.now()).day, bills: null
+};
+let sheet = null, lastFocus = null, pollT = null, epoch = 0;
+
+/* ---------- 連線 ---------- */
+async function api(action, data = {}) {
+  const req = { action, ...data };
+  let res;
+  if (DEMO) res = window.CAIRNS_DEMO.call(req);
+  else if (BOOT) {
+    res = await new Promise((ok, no) => {
+      const fail = () => no(Object.assign(new Error("連線失敗，請檢查網路"), { code: "network" })), t = setTimeout(fail, 30000);
+      window.google.script.run.withSuccessHandler(x => { clearTimeout(t); ok(JSON.parse(x)); }).withFailureHandler(() => { clearTimeout(t); fail(); }).api(JSON.stringify(req));
+    });
+  } else {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000);
+    try {
+      // text/plain 不會觸發 CORS 預檢，Apps Script 才收得到
+      const r = await fetch(GAS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(req), signal: ctl.signal });
+      res = await r.json();
+    } catch { throw Object.assign(new Error("連線失敗，請檢查網路"), { code: "network" }); }
+    finally { clearTimeout(t); }
+  }
+  if (!res.ok) throw Object.assign(new Error(res.error || "操作失敗"), { code: res.code });
+  return res.data;
+}
+const staffApi = (a, d) => api(a, { ...d, session: S.session });
+const tableApi = (a, d) => api(a, { ...d, table: S.table, token: S.token });
+
+/** 執行一個會寫入的動作：鎖住重複點擊、顯示進度、處理錯誤，成功後立刻重抓資料 */
+async function act(fn, okMsg) {
+  if (S.busy) return false;
+  S.busy = true; $("#busy").classList.add("on");
+  try { await fn(); if (okMsg) toast(okMsg); return true; }
+  catch (e) { onError(e); return false; }
+  finally { S.busy = false; $("#busy").classList.remove("on"); poll(); }
+}
+function onError(e) {
+  if (e.code === "unauthorized") { logout("登入已失效，請重新登入"); return; }
+  if (e.code === "bad_table" && S.route === "table") { S.badTable = true; closeSheet(); render(); return; }
+  toast(e.message);
+}
+function logout(msg) { S.session = null; store.set("cairns-session", null); S.loaded = false; S.seen = null; closeSheet(); render(); if (msg) toast(msg); }
+
+async function poll() {
+  clearTimeout(pollT);
+  const my = ++epoch, route = S.route;
+  const active = (route === "table" && !S.badTable) || (route === "staff" && S.session);
+  if (!active) return;
+  if (route === "table" && document.hidden) return; // 回到畫面時會重新啟動
+  let wait = POLL[route];
+  try {
+    if (route === "table") {
+      const d = await tableApi("table");
+      if (my !== epoch) return;
+      const before = JSON.stringify([S.orders, S.call, S.offline, S.loaded]);
+      S.orders = d.orders; S.call = d.call; S.offline = false; S.loaded = true;
+      if (before !== JSON.stringify([S.orders, S.call, S.offline, S.loaded])) { updateMine(); updateBanner(); }
+    } else {
+      const d = await staffApi("board");
+      if (my !== epoch) return;
+      S.orders = d.orders; S.tables = d.tables; S.cfg = d.config; S.offline = false; S.loaded = true;
+      notifyNew(); refreshStaff();
+    }
+  } catch (e) {
+    if (my !== epoch) return;
+    if (e.code === "unauthorized" || e.code === "bad_table") { onError(e); return; }
+    S.offline = true; updateBanner(); wait = POLL.retry;
+  }
+  pollT = setTimeout(poll, wait);
+}
+
+/* ---------- 新單提示音 ---------- */
+let audio;
+function unlockAudio() { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { /* 不支援就只顯示畫面 */ } }
+function beep() {
+  if (!audio || !S.sound) return;
+  [0, .22].forEach((t, i) => {
+    const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + t;
+    o.frequency.value = i ? 1175 : 880; o.connect(g).connect(audio.destination);
+    g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(.3, at + .02); g.gain.exponentialRampToValueAtTime(.0001, at + .2);
+    o.start(at); o.stop(at + .21);
+  });
+}
+function notifyNew() {
+  const ids = S.orders.map(o => o.id);
+  if (S.seen) {
+    const fresh = S.orders.filter(o => o.status === "new" && !S.seen.has(o.id));
+    if (fresh.length) { beep(); toast("新訂單：" + [...new Set(fresh.map(o => o.table + " 桌"))].join("、")); }
+  }
+  S.seen = new Set([...(S.seen || []), ...ids]);
+}
+
+/* ---------- 路由 ---------- */
+const go = to => { if (BOOT) { place = to; onRoute(); } else if ("#" + to === location.hash || (!to && !location.hash)) onRoute(); else location.hash = to; };
+function parseRoute() {
+  const h = BOOT ? place : location.hash.slice(1), m = /^t(\d{1,3})-([a-z]{4,20})$/.exec(h);
+  if (m) Object.assign(S, { route: "table", table: Number(m[1]), token: m[2] });
+  else Object.assign(S, { route: h === "staff" ? "staff" : "home", table: null, token: null });
+}
+const cartKey = () => "cairns-cart-" + S.table + "-" + S.token;
+function onRoute() {
+  parseRoute();
+  Object.assign(S, { loaded: false, offline: false, badTable: false, orders: [], call: null, seen: null });
+  const saved = S.route === "table" ? store.get(cartKey()) : null;
+  S.cart = saved?.cart || []; S.pending = saved?.pending || null;
+  closeSheet(); render(); scrollTo(0, 0); poll();
+  if (S.route === "table") loadMenu();
+  else if (!DEMO && !S.home) loadHome();
+}
+async function loadHome() {
+  try { S.home = await api("home"); if (S.route !== "table" && !(S.route === "staff" && (S.session || $("#f-pw")?.value))) render(); }
+  catch { S.offline = true; updateBanner(); }
+}
+const saveCart = () => store.set(cartKey(), S.cart.length ? { cart: S.cart, pending: S.pending } : null);
+async function loadMenu() {
+  try { const d = await api("menu"); S.menu = d.items; S.cfg = d.config; if (S.route === "table" && !S.badTable) render(); }
+  catch { S.offline = true; updateBanner(); }
+}
+
+/* ---------- 共用畫面 ---------- */
+const priceOf = (m, i) => S.menu[m.id + "#" + i]?.price ?? m.v[i][1];
+const soldOut = (m, i) => S.menu[m.id + "#" + i]?.available === false;
+function lunchOpen() {
+  if (S.cfg.lunch !== "auto") return S.cfg.lunch === "on";
+  const t = tp(Date.now()), [h, m] = S.cfg.lunchEnd.split(":").map(Number);
+  return t.dow >= 1 && t.dow <= 5 && t.min >= 690 && t.min < h * 60 + m;
+}
+function bannerHtml() {
+  let h = DEMO ? `<div class="banner">示範模式：資料只存在這台裝置</div>` : "";
+  if (S.offline) h += `<div class="banner err" role="alert">連線中斷，畫面可能不是最新的，系統會自動重試。${BOOT ? "" : `<a href="${esc(location.pathname)}?demo=1">改用示範模式</a>`}</div>`;
+  return h;
+}
+const updateBanner = () => { const b = $("#banner"); if (b) b.innerHTML = bannerHtml(); };
+function render() {
+  document.body.className = S.route === "staff" ? "theme-light" : "theme-dark";
+  $("#app").innerHTML = S.route === "table" ? (S.badTable ? viewBadTable() : viewTable()) : S.route === "staff" ? (S.session ? viewStaff() : viewLogin()) : viewHome();
+  document.title = S.route === "staff" ? "凱恩斯點餐後台" : "凱恩斯掃碼點餐";
+  if (S.route === "table" && !S.badTable) { updateMine(); updateCart(); watchCats(); }
+  if (S.route === "staff" && S.session) refreshStaff(true);
+}
+const linesHtml = items => items.map(i => `<div class="ln"><div>${i.qty} × ${esc(i.name)}${i.variant ? " " + esc(i.variant) : ""}</div><div class="num">${money(i.unit * i.qty)}</div>
+  ${i.opts?.length ? `<div class="o">${i.opts.map(esc).join("、")}</div>` : ""}${i.note ? `<div class="n">備註：${esc(i.note)}</div>` : ""}</div>`).join("");
+const orderHtml = o => `<div class="ord"><div class="between small mute"><span class="num">${tp(o.createdAt).hm} 送出</span><span class="pill ${o.status}">${STATUS[o.status]}</span></div>${linesHtml(o.items)}</div>`;
+const totalHtml = (sub, label) => `<div class="tot"><span>小計</span><span class="num r">${money(sub)}</span><span>服務費 10%</span><span class="num r">${money(fee(sub))}</span><b>${label}</b><b class="num r">${money(sub + fee(sub))}</b></div>`;
+
+/* ---------- 首頁、登入 ---------- */
+const SLAB = `<svg class="slab" viewBox="0 0 760 190" aria-hidden="true">
+  <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#7c2d12"/><stop offset=".5" stop-color="#f97316"/><stop offset="1" stop-color="#7c2d12"/></linearGradient></defs>
+  <g fill="none" stroke="#5b3a28" stroke-width="5" stroke-linecap="round"><path d="M300 62c-14-14 12-24 0-42"/><path d="M380 52c-14-14 12-24 0-42"/><path d="M460 62c-14-14 12-24 0-42"/></g>
+  <path d="M252 116c-8-30 30-44 84-42 40 1 62-10 104-4 52 6 76 24 66 46z" fill="#8a3b22"/>
+  <path d="M252 116c-3-11 1-20 10-27 40 14 80 4 118 8 44 5 86 4 124-8 5 8 6 17 2 27z" fill="#5d2415"/>
+  <g stroke="#2a100a" stroke-width="7" stroke-linecap="round"><path d="M316 84l-16 22"/><path d="M362 80l-16 24"/><path d="M410 78l-16 24"/><path d="M456 78l-16 24"/></g>
+  <path d="M150 116h460l26 24H124z" fill="#4a4542"/><path d="M124 140h512v26H124z" fill="#33302e"/>
+  <path d="M124 164h512" stroke="url(#g)" stroke-width="6"/><path d="M0 188h760" stroke="#3d3936" stroke-width="2"/></svg>`;
+function viewHome() {
+  const list = DEMO ? Array.from({ length: S.cfg.tableCount }, (_, i) => ({ table: i + 1, token: "demotable" })) : S.home?.tables, waiting = !DEMO && !S.home;
+  const tables = list && list.map(t => `<button data-act="go" data-to="t${t.table}-${esc(t.token)}" aria-label="第 ${t.table} 桌">${t.table}</button>`).join("");
+  return `<div id="banner">${bannerHtml()}</div><main class="home">
+    <div class="hero"><h1>凱恩斯岩燒牛排<br>掃碼點餐</h1><span class="deg">400°C</span>${SLAB}</div>
+    <div class="inner">
+      <section class="stack"><h2>${tables ? "選一桌開始點餐" : waiting ? "桌位讀取中…" : "請掃描桌上的 QR Code"}</h2>
+        ${waiting ? "" : tables ? `<p class="mute small">正式使用時，客人掃桌上的 QR Code 會直接進到自己那桌。</p><div class="tgrid">${tables}</div>` : `<p class="mute">用手機相機掃描後，會直接開啟這一桌的菜單。</p>`}</section>
+      <section class="stack"><h2>店員與廚房</h2><div><button class="btn" data-act="go" data-to="staff">進入後台</button></div></section>
+      <p class="mute small">學生期末報告示範版，非凱恩斯官方系統，不提供線上付款。${tables ? "訂單與報表內含範例資料。" : ""}${BOOT ? "" : ``}</p>
+    </div></main>`;
+}
+const viewBadTable = () => `<main class="login stack"><h1>這個桌號連結無效</h1><p class="mute">請重新掃描桌上的 QR Code，或請店員協助。</p><div><button class="btn" data-act="go" data-to="">回首頁</button></div></main>`;
+const viewLogin = () => `<div id="banner">${bannerHtml()}</div><main class="login"><form class="stack" id="login"><h1>點餐後台</h1>
+  <label class="field">後台密碼<input class="input" id="f-pw" type="password" autocomplete="current-password" required></label>
+  ${DEMO ? `<p class="mute small">示範模式的密碼是 1234</p>` : S.home?.password ? `<p class="mute small">作業展示用密碼：<b>${esc(S.home.password)}</b></p>` : ""}
+  <button class="btn pri">登入</button><button type="button" class="btn quiet" data-act="go" data-to="">回首頁</button></form></main>`;
+
+/* ---------- 客人點餐 ---------- */
+function viewTable() {
+  const lo = lunchOpen();
+  const secs = CATS.map(([k, n]) => {
+    const items = ITEMS.filter(m => m.cat === k).map(m => {
+      const out = m.v.every((_, i) => soldOut(m, i)), off = out || (k === "lunch" && !lo);
+      return `<button class="item" data-act="open" data-id="${m.id}" ${off ? "disabled" : ""}><div><div class="nm">${esc(m.name)}${out ? ` <span class="pill">售完</span>` : ""}</div><div class="en">${esc(m.en)}</div></div>
+        <div class="pr num">${m.v.map((v, i) => `<div>${v[0] ? `<span>${esc(v[0])}</span>` : ""}${money(priceOf(m, i))}</div>`).join("")}</div>${m.ds ? `<div class="ds">${esc(m.ds)}</div>` : ""}</button>`;
+    }).join("");
+    const note = k === "lunch" ? `平日 11:30–${S.cfg.lunchEnd} 供應，國定假日與週六日不提供。固定套餐：開胃醋、沙拉、主餐、季節時蔬、麵包、湯品、飲料。` : NOTES[k];
+    return `<section class="sec" id="sec-${k}"><div class="between"><h2>${n}</h2>${k === "lunch" ? `<span class="pill ${lo ? "served" : ""}">${lo ? "供應中" : "目前非供應時段"}</span>` : ""}</div>${note ? `<p class="note">${esc(note)}</p>` : ""}${items}</section>`;
+  }).join("");
+  return `<div id="banner">${bannerHtml()}</div>
+    <header class="chead between"><div><h1 style="font-size:var(--t-lg)">凱恩斯岩燒牛排</h1><p class="mute small">餐點另加收 10% 服務費</p></div><span class="tno num">${S.table} 桌</span></header>
+    <nav class="cats" aria-label="菜單分類">${CATS.map(([k, n]) => `<button data-act="jump" data-cat="${k}">${n}</button>`).join("")}</nav>
+    <main class="cmain"><div id="mine"></div>${secs}
+      <p class="mute small">餐點可能含有生食、半熟食材、堅果類或乳製品，如有過敏或特殊狀況請告知服務人員。套餐內容為季節性餐點，將不定期更換。<br><br>學生期末報告示範版，非凱恩斯官方系統，不提供線上付款。</p></main>
+    <div id="cart"></div>`;
+}
+function updateMine() {
+  const el = $("#mine"); if (!el) return;
+  if (!S.orders.length) { el.innerHTML = ""; return; }
+  const list = [...S.orders].sort((a, b) => a.createdAt - b.createdAt), sub = sum(list, o => o.subtotal);
+  el.innerHTML = `<section class="card" aria-label="本桌已點餐點"><h2>本桌已送出的餐點</h2>${list.map(orderHtml).join("")}${totalHtml(sub, "合計")}
+    ${S.call ? `<span class="pill new" style="justify-self:start">${S.call === "bill" ? "已通知店員前來結帳" : "已通知服務人員"}</span>` : `<div class="row"><button class="btn" data-act="call" data-kind="service">呼叫服務人員</button><button class="btn" data-act="call" data-kind="bill">我要結帳</button></div>`}</section>`;
+}
+function updateCart() {
+  const el = $("#cart"); if (!el) return;
+  const n = sum(S.cart, c => c.qty);
+  el.innerHTML = n ? `<div class="cartbar"><div class="between"><div><div class="small mute">${S.pending ? "訂單尚未確認送達" : `已選 ${n} 項，尚未送出`}</div><b class="num">${money(sum(S.cart, c => c.unit * c.qty))}</b></div><button class="btn pri" data-act="cart">${S.pending ? "重試送出" : "查看並送出"}</button></div></div>` : "";
+}
+let catObs;
+function watchCats() {
+  catObs?.disconnect();
+  catObs = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    document.querySelectorAll(".cats button").forEach(b => {
+      const on = "sec-" + b.dataset.cat === e.target.id; b.setAttribute("aria-current", on);
+      if (on) { const p = b.parentElement; p.scrollTo({ left: b.offsetLeft - p.clientWidth / 2 + b.clientWidth / 2 }); }
+    });
+  }), { rootMargin: "-80px 0px -65% 0px" });
+  document.querySelectorAll(".sec").forEach(s => catObs.observe(s));
+}
+
+/** 重畫後把鍵盤焦點放回同一個按鈕 */
+function keepFocus(box, draw) {
+  const a = document.activeElement, d = a && box.contains(a) && a.dataset.act ? { ...a.dataset } : null;
+  draw();
+  if (d) [...box.querySelectorAll(`[data-act="${d.act}"]`)].find(b => Object.keys(d).every(k => k === "total" || b.dataset[k] === d[k]))?.focus({ preventScroll: true });
+}
+
+/* ---------- 面板 ---------- */
+function openSheet(s) { lastFocus = document.activeElement; sheet = s; renderSheet(); $("#sheet .x")?.focus(); }
+function closeSheet() { if (!sheet) return; sheet = null; $("#sheet").innerHTML = ""; document.body.classList.remove("locked"); if (lastFocus?.isConnected) lastFocus.focus(); }
+function renderSheet() {
+  if (!sheet) return;
+  const y = $("#sheet .body")?.scrollTop || 0;
+  keepFocus($("#sheet"), () => { $("#sheet").innerHTML = `<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t">${{ item: sheetItem, cart: sheetCart, table: sheetTable }[sheet.type]()}</div></div>`; });
+  document.body.classList.add("locked"); $("#sheet .body").scrollTop = y;
+}
+const X = `<button class="x" data-act="close" aria-label="關閉">×</button>`;
+const qtyHtml = (a, n, i = "") => `<div class="qty"><button type="button" data-act="${a}" data-i="${i}" data-d="-1" aria-label="減少">−</button><b class="num" ${a === "qty" ? `id="f-qty"` : ""}>${n}</b><button type="button" data-act="${a}" data-i="${i}" data-d="1" aria-label="增加">＋</button></div>`;
+function sheetItem() {
+  const m = byId[sheet.id];
+  const vs = m.v.length > 1 ? `<fieldset><legend>份量<em>必選</em></legend>${m.v.map((v, i) => `<label class="opt"><input type="radio" name="variant" value="${i}" ${soldOut(m, i) ? "disabled" : ""}><span>${esc(v[0])}${soldOut(m, i) ? "（售完）" : ""}</span><small class="num">${money(priceOf(m, i))}</small></label>`).join("")}</fieldset>` : "";
+  const gs = SETS[m.set].map(x => `<fieldset><legend>${esc(x.t)}${x.o ? "<em>選一</em>" : ""}</legend>${x.fixed ? `<p class="mute small">${esc(x.fixed)}</p>` : ""}
+    ${(x.o || []).map((o, i) => `<label class="opt"><input type="radio" name="${x.k}" value="${i}"><span>${esc(o[0])}</span>${o[1] ? `<small>${esc(o[1])}</small>` : ""}</label>`).join("")}
+    ${x.up ? `<label class="opt"><input type="checkbox" name="${x.k}_up"><span>升級雙層螺旋脆皮湯</span><small class="num">+${money(UPGRADE_PRICE)}</small></label>` : ""}</fieldset>`).join("");
+  return `<header><div><h2 id="sheet-t">${esc(m.name)}</h2><p class="mute small">${esc(m.ds || m.en)}</p></div>${X}</header>
+    <form class="body" id="itemform">${vs}${gs}<label class="field">備註<textarea class="input" id="f-note" rows="2" maxlength="80" placeholder="例如：過敏食材、不要洋蔥"></textarea></label>
+      <fieldset><legend>數量</legend>${qtyHtml("qty", sheet.qty)}</fieldset></form>
+    <footer><span class="small" id="f-err" role="alert" style="color:var(--danger)"></span><button class="btn pri" data-act="add">加入</button></footer>`;
+}
+function addFromSheet() {
+  const m = byId[sheet.id], f = $("#itemform"), fd = new FormData(f);
+  const need = (name, label) => { $("#f-err").textContent = "請選" + label; f.querySelector(`[name="${name}"]`).closest("fieldset").scrollIntoView({ block: "center" }); };
+  if (m.v.length > 1 && fd.get("variant") == null) return need("variant", "份量");
+  const vi = Number(fd.get("variant") || 0), opts = [];
+  let unit = priceOf(m, vi);
+  for (const x of SETS[m.set]) {
+    const up = x.up && fd.get(x.k + "_up");
+    if (x.o) { const sel = fd.get(x.k); if (sel == null) return need(x.k, x.t); opts.push(x.t + "：" + x.o[sel][0] + (up ? "（升級酥皮）" : "")); }
+    else if (up) opts.push("湯品：升級酥皮");
+    if (up) unit += UPGRADE_PRICE;
+  }
+  S.cart.push({ key: m.id + "#" + vi, name: m.name, variant: m.v[vi][0], unit, qty: sheet.qty, opts, note: $("#f-note").value.trim() });
+  saveCart(); closeSheet(); updateCart(); toast("已加入，記得按下方送出");
+}
+function sheetCart() {
+  const rows = S.cart.map((c, i) => `<div class="ord" ${i ? "" : `style="border:0;padding:0"`}>${linesHtml([c])}
+    ${S.pending ? "" : `<div class="between">${qtyHtml("cq", c.qty, i)}<button class="btn quiet" data-act="cdel" data-i="${i}">移除</button></div>`}</div>`).join("");
+  return `<header><h2 id="sheet-t">${S.table} 桌，確認餐點</h2>${X}</header>
+    <div class="body">${S.pending ? `<div class="banner err">剛才連線不穩，還不確定訂單有沒有送到。請按重試，系統不會重複下單。</div>` : ""}${rows}
+      <div class="tot"><b>本次小計</b><b class="num">${money(sum(S.cart, c => c.unit * c.qty))}</b><span class="mute small">服務費 10% 於結帳時依整桌金額計算</span></div></div>
+    <footer><span class="mute small">送出後由廚房開始準備</span><button class="btn pri" data-act="submit">${S.pending ? "重試送出" : "送出訂單"}</button></footer>`;
+}
+async function submitOrder() {
+  if (!S.cart.length || S.busy) return;
+  S.pending ||= uuid(); // 重試時沿用同一個編號，後端才認得是同一張單
+  saveCart();
+  const b = $('[data-act="submit"]'); b.disabled = true; b.textContent = "送出中…";
+  const ok = await act(async () => {
+    try { await tableApi("order", { clientId: S.pending, items: S.cart.map(({ key, qty, opts, note }) => ({ key, qty, opts, note })) }); }
+    catch (e) { if (!["network", "server_error"].includes(e.code)) S.pending = null; throw e; }
+  }, "訂單已送出");
+  if (ok) { S.cart = []; S.pending = null; }
+  saveCart(); updateCart();
+  if (ok) { closeSheet(); requestAnimationFrame(() => scrollTo(0, 0)); } else { renderSheet(); if (!S.pending) loadMenu(); }
+}
+
+/* ---------- 後台 ---------- */
+function tableInfo(n) {
+  const os = S.orders.filter(o => o.table === n).sort((a, b) => a.createdAt - b.createdAt), t = S.tables.find(x => x.table === n) || {};
+  return { n, os, sub: sum(os, o => o.subtotal), call: t.call, token: t.token, pending: os.filter(o => o.status !== "served").length };
+}
+const tableNums = () => Array.from({ length: S.cfg.tableCount }, (_, i) => i + 1);
+const viewStaff = () => `<header class="shead"><h1>凱恩斯點餐後台</h1><nav class="tabs" role="tablist" id="tabs"></nav><div class="row"><button class="btn" data-act="sound" id="sound"></button><button class="btn" data-act="logout">登出</button></div></header>
+  <div id="banner">${bannerHtml()}</div><main class="smain" id="main"></main>`;
+/** 設定與報表頁有輸入欄位，背景更新時不重畫，避免打到一半被清掉 */
+function refreshStaff(force) {
+  const main = $("#main"); if (!main) return;
+  const cnt = { orders: S.orders.filter(o => o.status === "new").length, tables: S.tables.filter(t => t.call).length };
+  $("#tabs").innerHTML = [["orders", "訂單出餐"], ["tables", "桌位"], ["report", "營業報表"], ["settings", "設定"]].map(([k, n]) => `<button role="tab" aria-selected="${S.tab === k}" data-act="tab" data-tab="${k}">${n}${cnt[k] ? `<span class="cnt num">${cnt[k]}</span>` : ""}</button>`).join("");
+  $("#sound").textContent = S.sound ? "提示音：開" : "提示音：關";
+  document.title = (cnt.orders ? `（${cnt.orders}）` : "") + "凱恩斯點餐後台";
+  updateBanner();
+  if (!S.loaded) { main.innerHTML = `<div class="empty">讀取中…</div>`; main.dataset.loading = "1"; return; }
+  if (main.dataset.loading) { delete main.dataset.loading; force = true; }
+  if (force || S.tab === "orders" || S.tab === "tables") keepFocus(main, () => { main.innerHTML = { orders: staffOrders, tables: staffTables, report: staffReport, settings: staffSettings }[S.tab](); });
+  if (S.tab === "settings" && force) drawQRs();
+  if (sheet?.type === "table" && document.activeElement?.id !== "f-move") renderSheet();
+}
+function ticket(o) {
+  const btn = o.status === "new" ? `<button class="btn pri" data-act="adv" data-id="${esc(o.id)}" data-to="cooking">接單製作</button>` +
+      (S.confirmCancel === o.id ? `<button class="btn danger" data-act="cancel" data-id="${esc(o.id)}">確定取消</button>` : `<button class="btn quiet" data-act="askcancel" data-id="${esc(o.id)}">取消</button>`)
+    : o.status === "cooking" ? `<button class="btn on" data-act="adv" data-id="${esc(o.id)}" data-to="served">出餐完成</button>`
+    : `<button class="btn" data-act="tsheet" data-n="${o.table}">前往結帳</button>`;
+  return `<article class="tk ${o.status}"><div class="hd"><b class="num">${o.table} 桌</b><span class="small num">${tp(o.createdAt).hm}，${ago(o.createdAt)}</span></div><div class="bd">
+    ${o.items.map(i => `<div><div class="li">${i.code ? `<span class="cd">${esc(i.code)}</span>` : ""}${i.qty} × ${esc(i.name)}${i.variant ? " " + esc(i.variant) : ""}</div>
+      ${i.opts?.length ? `<div class="op">${i.opts.map(esc).join("<br>")}</div>` : ""}${i.note ? `<div class="nt">備註：${esc(i.note)}</div>` : ""}</div>`).join("")}<div class="row">${btn}</div></div></article>`;
+}
+const staffOrders = () => `<div class="board">${Object.entries(STATUS).map(([st, label]) => {
+  const l = S.orders.filter(o => o.status === st).sort((a, b) => a.createdAt - b.createdAt);
+  return `<section class="col"><div class="between"><h2>${label}</h2><span class="mute small num">${l.length} 張</span></div>${l.map(ticket).join("") || `<div class="empty">目前沒有${label}的訂單</div>`}</section>`;
+}).join("")}</div>`;
+function staffTables() {
+  const all = tableNums().map(tableInfo), busy = all.filter(t => t.os.length);
+  return `<div class="kpis"><div class="kpi"><span>用餐中桌數</span><b class="num">${busy.length} / ${all.length}</b></div><div class="kpi"><span>未結帳金額（含服務費）</span><b class="num">${money(sum(busy, t => t.sub + fee(t.sub)))}</b></div></div>
+    <div class="floor">${all.map(t => `<button class="tb ${t.call ? "call" : t.os.length ? "" : "empty-t"}" data-act="tsheet" data-n="${t.n}"><b class="num">${t.n}</b>
+      ${!t.os.length ? `<span class="pill">空桌</span>` : t.pending ? `<span class="pill cooking">待出餐 ${t.pending}</span>` : `<span class="pill served">餐點到齊</span>`}
+      ${t.os.length ? `<span class="num small">${money(t.sub + fee(t.sub))}</span><span class="small mute">${ago(t.os[0].createdAt)}</span>` : ""}
+      ${t.call ? `<span class="pill new">${t.call === "bill" ? "要結帳" : "呼叫服務"}</span>` : ""}</button>`).join("")}</div>`;
+}
+function sheetTable() {
+  const t = tableInfo(sheet.n), total = t.sub + fee(t.sub);
+  const body = !t.os.length ? `<div class="empty">這桌目前沒有未結帳的訂單</div>` : `${t.os.map(orderHtml).join("")}${totalHtml(t.sub, "應收")}
+    ${t.pending ? `<div class="banner">還有 ${t.pending} 張單尚未出餐</div>` : ""}
+    <fieldset><legend>付款方式</legend><div class="row">${["現金", "信用卡", "行動支付"].map(p => `<button class="btn ${sheet.pay === p ? "on" : ""}" aria-pressed="${sheet.pay === p}" data-act="pay" data-p="${p}">${p}</button>`).join("")}</div><p class="mute small">只記錄付款方式，實際收款請用店內設備。</p></fieldset>
+    <fieldset><legend>換桌或併桌</legend><div class="row" style="flex-wrap:nowrap"><select class="input" id="f-move" aria-label="目標桌號"><option value="">選擇桌號</option>${tableNums().filter(n => n !== t.n).map(n => `<option value="${n}" ${sheet.move === String(n) ? "selected" : ""}>${n} 桌${tableInfo(n).os.length ? "（用餐中，併入）" : "（空桌）"}</option>`).join("")}</select><button class="btn" data-act="move" style="flex:none">移過去</button></div></fieldset>`;
+  return `<header><div><h2 id="sheet-t">${t.n} 桌</h2>${t.call ? `<span class="pill new">${t.call === "bill" ? "客人要結帳" : "客人呼叫服務"}</span>` : ""}</div>${X}</header>
+    <div class="body">${body}<div class="row">${t.call ? `<button class="btn" data-act="clearcall">已處理呼叫</button>` : ""}${t.token ? `<button class="btn" data-act="go" data-to="t${t.n}-${esc(t.token)}">代客點餐</button>` : ""}</div></div>
+    ${t.os.length ? `<footer><span class="mute small">結帳後這桌會變回空桌</span><button class="btn pri" data-act="checkout" data-total="${total}" ${sheet.pay ? "" : "disabled"}>${sheet.pay ? `${sheet.pay}結帳 ${money(total)}` : "請選付款方式"}</button></footer>` : ""}`;
+}
+async function loadBills() {
+  const day = S.day; S.bills = null;
+  try { const d = await staffApi("bills", { day }); if (day !== S.day) return; S.bills = d.bills; }
+  catch (e) { if (day !== S.day) return; S.bills = "error"; onError(e); }
+  if (S.route === "staff" && S.session && S.tab === "report") refreshStaff(true);
+}
+const itemStats = bills => { const a = {}; bills.forEach(b => b.items.forEach(i => { const k = i.name + (i.variant ? " " + i.variant : ""); a[k] ||= { name: k, qty: 0, amount: 0 }; a[k].qty += i.qty; a[k].amount += i.amount; })); return Object.values(a).sort((x, y) => y.qty - x.qty || y.amount - x.amount); };
+function staffReport() {
+  const B = S.bills, has = Array.isArray(B) && B.length;
+  const head = `<div class="row" style="align-items:end"><label class="field">營業日<input class="input" type="date" id="f-day" value="${S.day}" max="${tp(Date.now()).day}"></label><button class="btn" data-act="reload">重新整理</button><button class="btn" data-act="export" ${has ? "" : "disabled"}>匯出 Excel</button></div>`;
+  if (B === "error") return head + `<div class="empty">報表讀取失敗，請按重新整理</div>`;
+  if (!B) return head + `<div class="empty">讀取中…</div>`;
+  const rev = sum(B, b => b.total), open = sum(S.orders.filter(o => o.day === S.day), o => o.subtotal);
+  const kpi = (l, v) => `<div class="kpi"><span>${l}</span><b class="num">${v}</b></div>`;
+  const kpis = `<div class="kpis">${kpi("已結帳營收（含服務費）", money(rev))}${kpi("其中服務費", money(sum(B, b => b.service)))}${kpi("結帳桌次", B.length)}${kpi("平均每桌消費", B.length ? money(rev / B.length) : "–")}${kpi("尚未結帳（含服務費）", money(open + fee(open)))}</div>`;
+  if (!has) return head + kpis + `<div class="empty">這一天還沒有結帳紀錄。後台按下結帳後，數字會出現在這裡。</div>`;
+  const h0 = Math.min(11, ...B.map(b => b.hour)), h1 = Math.max(22, ...B.map(b => b.hour)); // 通常 11 到 22 時，有其他時段就自動加寬
+  const hours = Array.from({ length: h1 - h0 + 1 }, (_, i) => i + h0), cols = `grid-template-columns:repeat(${hours.length},1fr)`, byH = hours.map(h => sum(B.filter(b => b.hour === h), b => b.total)), mx = Math.max(1, ...byH);
+  const top = itemStats(B).slice(0, 8), mq = top[0].qty;
+  const k = v => v >= 1000 ? (v / 1000).toFixed(1) + "k" : String(v);
+  return `${head}${kpis}<div class="two">
+      <section class="card"><h2>各時段營收</h2><div class="bars" style="${cols}">${byH.map((v, i) => `<div style="height:${v / mx * 100}%" title="${hours[i]} 時 ${money(v)}">${v ? `<span class="num">${k(v)}</span>` : ""}</div>`).join("")}</div><div class="barlab num" style="${cols}">${hours.map(h => `<span>${h}</span>`).join("")}</div><p class="mute small">單位：元，橫軸為結帳時間（時）</p></section>
+      <section class="card"><h2>熱銷品項</h2><div class="rank">${top.map(x => `<div><span>${esc(x.name)}</span><span class="num">${x.qty} 份，${money(x.amount)}</span><i style="width:${x.qty / mq * 100}%"></i></div>`).join("")}</div></section></div>
+    <div class="two"><section class="card"><h2>付款方式</h2><table><thead><tr><th>方式</th><th class="r">筆數</th><th class="r">金額</th></tr></thead><tbody>${["現金", "信用卡", "行動支付"].map(p => { const l = B.filter(b => b.method === p); return `<tr><td>${p}</td><td class="r num">${l.length}</td><td class="r num">${money(sum(l, b => b.total))}</td></tr>`; }).join("")}</tbody></table></section>
+      <section class="card"><h2>結帳明細</h2><div class="scroll"><table><thead><tr><th>時間</th><th>桌號</th><th>付款</th><th class="r">小計</th><th class="r">服務費</th><th class="r">合計</th></tr></thead><tbody>${[...B].sort((a, b) => b.paidAt - a.paidAt).map(b => `<tr><td class="num">${tp(b.paidAt).hm}</td><td class="num">${b.table}</td><td>${esc(b.method)}</td><td class="r num">${money(b.subtotal)}</td><td class="r num">${money(b.service)}</td><td class="r num">${money(b.total)}</td></tr>`).join("")}</tbody></table></div></section></div>`;
+}
+async function exportXlsx() {
+  try {
+    if (!window.XLSX) await script(BOOT ? "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.mini.min.js" : "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.mini.min.js");
+    const wb = XLSX.utils.book_new(), add = (name, rows, w) => { const ws = XLSX.utils.aoa_to_sheet(rows); ws["!cols"] = w.map(wch => ({ wch })); XLSX.utils.book_append_sheet(wb, ws, name); };
+    add("結帳明細", [["日期", "時間", "桌號", "付款方式", "小計", "服務費", "合計"], ...S.bills.map(b => [S.day, tp(b.paidAt).hm, b.table, b.method, b.subtotal, b.service, b.total])], [12, 8, 8, 12, 10, 10, 10]);
+    add("品項統計", [["品項", "份數", "金額（未含服務費）"], ...itemStats(S.bills).map(x => [x.name, x.qty, x.amount])], [40, 8, 20]);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([XLSX.write(wb, { bookType: "xlsx", type: "array" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    a.download = `凱恩斯營業報表_${S.day}.xlsx`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  } catch { toast("匯出失敗，請再試一次"); }
+}
+const staffSettings = () => `<form class="card noprint" id="settings"><h2>營業設定</h2><div class="two">
+    <label class="field">桌數<input class="input" type="number" id="f-tc" min="1" max="80" required value="${S.cfg.tableCount}"></label>
+    <label class="field">午間輕食<select class="input" id="f-lunch">${[["auto", "依時間自動（平日 11:30 起）"], ["on", "強制開放"], ["off", "今日不供應"]].map(([v, t]) => `<option value="${v}" ${S.cfg.lunch === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+    <label class="field">午間輕食結束時間<input class="input" type="time" id="f-end" min="12:00" max="23:59" required value="${esc(S.cfg.lunchEnd)}"></label></div>
+    <div class="row"><button class="btn pri">儲存</button>${DEMO ? `<button type="button" class="btn" data-act="reset">重設示範資料</button>` : ""}</div></form>
+  <section class="card"><div class="between noprint"><h2>各桌 QR Code</h2><button class="btn" data-act="print">列印</button></div>
+    <p class="mute small noprint">${DEMO ? "示範模式的 QR Code 可以打開點餐頁，但手機點的單不會同步到這台裝置。" : "列印後放到對應的桌上，客人掃描就會進到那一桌的點餐頁。"}</p><div class="qrs" id="qrs"></div></section>`;
+function drawQRs() {
+  $("#qrs").innerHTML = S.tables.map(t => { const q = qrcode(0, "M"); q.addData(linkFor(`t${t.table}-${t.token}`)); q.make(); return `<div class="qr">${q.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}<b>${t.table} 桌</b></div>`; }).join("");
+}
+
+/* ---------- 事件 ---------- */
+const ON = {
+  scrim() {}, close: closeSheet,
+  go: el => go(el.dataset.to),
+  jump: el => $("#sec-" + el.dataset.cat).scrollIntoView({ behavior: "smooth" }),
+  open: el => openSheet({ type: "item", id: el.dataset.id, qty: 1 }),
+  qty: el => { sheet.qty = Math.min(20, Math.max(1, sheet.qty + Number(el.dataset.d))); $("#f-qty").textContent = sheet.qty; },
+  add: addFromSheet,
+  cart: () => openSheet({ type: "cart" }),
+  cq: el => { const c = S.cart[el.dataset.i]; c.qty = Math.min(20, Math.max(1, c.qty + Number(el.dataset.d))); saveCart(); renderSheet(); updateCart(); },
+  cdel: el => { S.cart.splice(Number(el.dataset.i), 1); saveCart(); S.cart.length ? renderSheet() : closeSheet(); updateCart(); },
+  submit: submitOrder,
+  call: el => act(() => tableApi("call", { kind: el.dataset.kind }), "已通知店員"),
+  tab: el => { S.tab = el.dataset.tab; S.confirmCancel = null; if (S.tab === "report") loadBills(); refreshStaff(true); },
+  sound: () => { S.sound = !S.sound; unlockAudio(); refreshStaff(); if (S.sound) beep(); },
+  logout: () => { const s = S.session; api("logout", { session: s }).catch(() => {}); logout(); },
+  adv: el => { el.disabled = true; return act(() => staffApi("status", { id: el.dataset.id, to: el.dataset.to })); },
+  askcancel: el => { S.confirmCancel = el.dataset.id; refreshStaff(); },
+  cancel: el => act(() => staffApi("cancel", { id: el.dataset.id }), "已取消這張單"),
+  tsheet: el => openSheet({ type: "table", n: Number(el.dataset.n), pay: null, move: "" }),
+  pay: el => { sheet.pay = el.dataset.p; renderSheet(); },
+  clearcall: () => act(() => staffApi("clearCall", { table: sheet.n }), "已清除呼叫"),
+  async checkout(el) { el.disabled = true; const n = sheet.n, expected = Number(el.dataset.total); if (await act(() => staffApi("checkout", { table: n, method: sheet.pay, expected }), `${n} 桌已結帳 ${money(expected)}`)) closeSheet(); },
+  async move() { const from = sheet.n, to = Number($("#f-move").value); if (!to) return toast("請先選擇桌號"); if (await act(() => staffApi("move", { from, to }), `${from} 桌已移到 ${to} 桌`)) closeSheet(); },
+  reload: () => { loadBills(); refreshStaff(true); },
+  export: exportXlsx,
+  print: () => window.print(),
+  reset: () => { window.CAIRNS_DEMO.reset(); logout("示範資料已重設，請重新登入"); }
+};
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]"); if (!el) return;
+  if (el.dataset.act === "scrim") { if (e.target === el) closeSheet(); return; }
+  ON[el.dataset.act](el);
+});
+document.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (e.target.id === "itemform") return addFromSheet();
+  if (e.target.id === "login") {
+    unlockAudio(); const password = $("#f-pw").value;
+    if (await act(async () => { S.session = (await api("login", { password })).session; store.set("cairns-session", S.session); })) { S.tab = "orders"; render(); }
+  }
+  if (e.target.id === "settings") {
+    const d = { tableCount: Number($("#f-tc").value), lunch: $("#f-lunch").value, lunchEnd: $("#f-end").value };
+    if (await act(async () => { S.cfg = (await staffApi("saveConfig", d)).config; const b = await staffApi("board"); S.tables = b.tables; }, "設定已儲存")) refreshStaff(true);
+  }
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "f-day" && e.target.value) { S.day = e.target.value; loadBills(); refreshStaff(true); }
+  if (e.target.id === "f-move") sheet.move = e.target.value;
+  if (e.target.closest("#itemform")) $("#f-err").textContent = "";
+});
+document.addEventListener("keydown", e => {
+  if (!sheet) return;
+  if (e.key === "Escape") closeSheet();
+  if (e.key === "Tab") { // 焦點留在面板內
+    const f = [...document.querySelectorAll("#sheet button:not(:disabled), #sheet input:not(:disabled), #sheet select, #sheet textarea")]; if (!f.length) return;
+    const a = f[0], z = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+  }
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+if (!BOOT) addEventListener("hashchange", onRoute);
+
+(async () => {
+  if (DEMO && !window.CAIRNS_DEMO) { try { await script("demo.js"); await script("gas/Code.js"); } catch { $("#app").textContent = "網站檔案載入失敗，請重新整理。"; return; } }
+  onRoute();
+})();
+})();
+</script>
+</body>
+</html>

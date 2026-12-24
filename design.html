@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>凱恩斯點餐 design system</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  .ds { max-width: 1080px; margin: 0 auto; padding: var(--s5) var(--s4) var(--s6); display: grid; gap: var(--s6); }
+  .sws { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s3); }
+  .sw i { display: block; height: 72px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+  .pane { padding: var(--s4); border-radius: var(--r-md); background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
+  .sp { height: 16px; background: var(--ember); border-radius: 2px; }
+</style>
+</head>
+<body class="theme-light">
+<main class="ds">
+  <header class="stack"><h1>凱恩斯點餐 design system</h1>
+    <p>前台用深炭底配炭火橘，像燒熱的岩板，晚餐昏暗的燈光下也不刺眼。後台用淺底配同一個橘色，廚房長時間看比較清楚。所有頁面共用 style.css 的變數與元件。</p>
+    <div><a href="./">回到點餐系統</a></div></header>
+  <section class="stack"><h2>顏色</h2><div id="colors" class="two"></div><p class="mute small">橘色按鈕用深色字，對比度比白字高，文字比較清楚。</p></section>
+  <section class="stack"><h2>字級</h2><div id="type" class="stack"></div></section>
+  <section class="two">
+    <div class="stack"><h2>間距</h2><div id="space" class="stack"></div></div>
+    <div class="stack"><h2>圓角</h2><div id="radius" class="sws"></div></div></section>
+  <section class="stack"><h2>元件</h2><div class="two" id="parts"></div></section>
+</main>
+<template id="demo">
+  <h3></h3>
+  <div class="row"><button class="btn pri">主要按鈕</button><button class="btn">次要按鈕</button><button class="btn danger">危險操作</button><button class="btn" disabled>停用</button></div>
+  <div class="row"><span class="pill new">新訂單</span><span class="pill cooking">製作中</span><span class="pill served">已出餐</span><span class="pill">空桌</span></div>
+  <div class="banner">提示：目前是示範模式</div>
+  <div class="banner err">錯誤：連線中斷，系統會自動重試</div>
+  <label class="field">輸入欄位<input class="input" placeholder="例如：不要洋蔥"></label>
+  <fieldset><legend>選項<em>選一</em></legend><label class="opt"><input type="radio" checked><span>牛肝蕈奶油濃湯</span><small>奶</small></label><label class="opt"><input type="checkbox"><span>升級雙層螺旋脆皮湯</span><small>+$50</small></label></fieldset>
+  <div class="card"><h3>卡片</h3><div class="ln"><div>1 × 美國平鐵牛排 200g</div><div class="num">$980</div><div class="o">沙拉：花香野菇沙拉</div></div></div>
+  <div class="empty">沒有資料時的畫面</div>
+</template>
+<script>
+{
+  const css = (el, v) => getComputedStyle(el).getPropertyValue(v).trim();
+  const names = { "--bg": "頁面底色", "--surface": "卡片底色", "--ink": "文字", "--mute": "次要文字", "--line": "線條", "--accent": "強調文字", "--ember": "炭火橘", "--new": "新訂單", "--cooking": "製作中", "--served": "已出餐" };
+  for (const [theme, label] of [["theme-dark", "前台"], ["theme-light", "後台"]]) {
+    const p = document.createElement("div"); p.className = "pane stack " + theme; document.querySelector("#colors").append(p);
+    p.innerHTML = `<h3>${label}</h3><div class="sws">${Object.entries(names).map(([v, n]) => `<div class="sw small"><i style="background:var(${v})"></i><b>${n}</b><br><span class="mute">${v}<br>${css(p, v)}</span></div>`).join("")}</div>`;
+    const c = document.createElement("div"); c.className = "pane stack " + theme; c.append(document.querySelector("#demo").content.cloneNode(true)); c.querySelector("h3").textContent = label; document.querySelector("#parts").append(c);
+  }
+  const root = document.documentElement;
+  document.querySelector("#type").innerHTML = [["--t-xl", "頁面標題", 900], ["--t-lg", "區塊標題", 900], ["--t-md", "內文與按鈕", 400], ["--t-sm", "輔助說明", 400], ["--t-xs", "標籤與過敏原", 400]].map(([v, n, w]) => `<div class="between" style="border-bottom:1px solid var(--line)"><span style="font-size:var(${v});font-weight:${w}">${n}</span><span class="mute small">${v}，${css(root, v)}</span></div>`).join("");
+  document.querySelector("#space").innerHTML = [1, 2, 3, 4, 5, 6].map(i => `<div class="row"><div class="sp" style="width:var(--s${i})"></div><span class="small mute">--s${i}，${css(root, "--s" + i)}</span></div>`).join("");
+  document.querySelector("#radius").innerHTML = ["sm", "md", "lg", "full"].map(r => `<div class="sw small"><i style="background:var(--surface);border-radius:var(--r-${r})"></i><span class="mute">--r-${r}，${css(root, "--r-" + r)}</span></div>`).join("");
+}
+</script>
+</body>
+</html>
